@@ -1,0 +1,84 @@
+from datetime import datetime
+from decimal import Decimal
+from typing import Optional, List
+from pydantic import BaseModel, Field, ConfigDict
+
+
+class JobTaskCreate(BaseModel):
+    description: str = Field(min_length=2, max_length=1000)
+    mechanic_id: Optional[int] = None
+    priority: int = Field(default=0, ge=0, le=10)
+    estimated_cost: Optional[Decimal] = Field(default=Decimal("0.00"), ge=0)
+    is_additional: bool = False
+    notes: Optional[str] = None
+
+
+class JobTaskUpdate(BaseModel):
+    status: Optional[str] = Field(default=None, pattern="^(pending|in_progress|completed|blocked|cancelled)$")
+    mechanic_id: Optional[int] = None
+    actual_cost: Optional[Decimal] = Field(default=None, ge=0)
+    notes: Optional[str] = None
+    completion_method: Optional[str] = Field(default="manual", pattern="^(manual|voice)$")
+    reopen_reason: Optional[str] = None
+
+
+class AdditionalWorkDecision(BaseModel):
+    approved: bool
+    reason: Optional[str] = None
+
+
+class JobTaskResponse(BaseModel):
+    id: int
+    job_id: int
+    description: str
+    mechanic_id: Optional[int] = None
+    mechanic_name: Optional[str] = None
+    status: str
+    priority: int
+    is_additional: bool
+    customer_approved: Optional[bool] = None
+    estimated_cost: Optional[Decimal] = None
+    actual_cost: Optional[Decimal] = None
+    notes: Optional[str] = None
+    completion_method: Optional[str] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ServiceJobCreate(BaseModel):
+    appointment_id: Optional[int] = None
+    vehicle_id: int
+    workshop_id: int
+    symptoms: Optional[str] = None
+    notes: Optional[str] = None
+    tasks: Optional[List[JobTaskCreate]] = None
+
+
+class ServiceJobStatusUpdate(BaseModel):
+    status: str = Field(
+        pattern="^(checked_in|in_progress|waiting_approval|ready_for_billing|completed|released)$"
+    )
+    notes: Optional[str] = None
+    reason: Optional[str] = None
+
+
+class ServiceJobResponse(BaseModel):
+    id: int
+    appointment_id: Optional[int] = None
+    vehicle_id: int
+    workshop_id: int
+    manager_id: Optional[int] = None
+    status: str
+    check_in_time: Optional[datetime] = None
+    check_out_time: Optional[datetime] = None
+    notes: Optional[str] = None
+    symptoms: Optional[str] = None
+    created_at: datetime
+
+    vehicle_label: Optional[str] = None
+    customer_name: Optional[str] = None
+    workshop_name: Optional[str] = None
+    tasks: List[JobTaskResponse] = []
+
+    model_config = ConfigDict(from_attributes=True)
