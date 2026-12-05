@@ -1,0 +1,1451 @@
+/* =====================================================
+   AUTOCARE AI - PREMIUM DASHBOARD SHELL
+   Version: 1.0
+===================================================== */
+
+
+/* =====================================================
+   1. DESIGN SYSTEM
+===================================================== */
+
+:root {
+  --ac-primary: #2563eb;
+  --ac-primary-dark: #1d4ed8;
+  --ac-primary-light: #eff6ff;
+
+  --ac-sidebar: #0b1220;
+  --ac-sidebar-secondary: #111c31;
+
+  --ac-background: #f8fafc;
+  --ac-surface: #ffffff;
+
+  --ac-text: #0f172a;
+  --ac-muted: #64748b;
+
+  --ac-border: #e2e8f0;
+
+  --ac-radius: 14px;
+
+  --ac-shadow:
+    0 4px 20px rgba(15, 23, 42, 0.04);
+}
+
+
+/* =====================================================
+   2. MAIN DASHBOARD SHELL
+===================================================== */
+
+.ac-dashboard-shell {
+  min-height: 100vh;
+  width: 100%;
+  background: var(--ac-background);
+  color: var(--ac-text);
+  font-family: var(--font-inter), Inter, sans-serif;
+}
+
+
+/* =====================================================
+   3. SIDEBAR
+===================================================== */
+
+.ac-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+
+  width: 264px;
+  height: 100vh;
+
+  background: var(--ac-sidebar);
+  color: #ffffff;
+
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+
+  overflow: hidden;
+}
+
+
+.ac-sidebar-inner {
+  display: flex;
+  flex-direction: column;
+
+  width: 100%;
+  height: 100%;
+
+  background:
+    radial-gradient(
+      circle at 10% 0%,
+      rgba(37, 99, 235, 0.12),
+      transparent 35%
+    ),
+    var(--ac-sidebar);
+}
+
+
+/* =====================================================
+   4. BRAND HEADER
+===================================================== */
+
+.ac-brand {
+  height: 88px;
+  min-height: 88px;
+
+  display: flex;
+  align-items: center;
+  gap: 13px;
+
+  padding: 0 22px;
+
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+
+.ac-brand-icon {
+  width: 43px;
+  height: 43px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  color: white;
+
+  background: linear-gradient(
+    135deg,
+    #3b82f6,
+    #1d4ed8
+  );
+
+  border-radius: 13px;
+
+  box-shadow:
+    0 5px 18px rgba(37, 99, 235, 0.35);
+
+  transition: transform 0.3s ease;
+}
+
+
+.ac-brand-icon:hover {
+  transform: rotate(-7deg) scale(1.06);
+}
+
+
+.ac-brand-info h1 {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.7px;
+  line-height: 1.3;
+  color: #ffffff;
+}
+
+
+.ac-brand-info h1 span {
+  color: #60a5fa;
+}
+
+
+.ac-brand-info p {
+  margin-top: 4px;
+
+  font-size: 9px;
+  font-weight: 700;
+
+  letter-spacing: 1.5px;
+
+  color: #8291a8;
+}
+
+
+/* =====================================================
+   5. WORKSPACE PROFILE
+===================================================== */
+
+.ac-workspace {
+  padding: 23px 18px 10px;
+}
+
+
+.ac-workspace-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  margin-bottom: 12px;
+
+  color: #8493aa;
+
+  font-size: 9px;
+  font-weight: 800;
+
+  letter-spacing: 1.5px;
+}
+
+
+.ac-online-dot {
+  width: 7px;
+  height: 7px;
+
+  background: #34d399;
+
+  border-radius: 50%;
+
+  box-shadow:
+    0 0 8px rgba(52, 211, 153, 0.65);
+
+  animation: acOnlinePulse 2s infinite;
+}
+
+
+@keyframes acOnlinePulse {
+  0%, 100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.45;
+  }
+}
+
+
+.ac-workspace-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+
+  padding: 13px;
+
+  background: rgba(255, 255, 255, 0.045);
+
+  border: 1px solid rgba(255, 255, 255, 0.09);
+
+  border-radius: 13px;
+
+  transition: all 0.25s ease;
+}
+
+
+.ac-workspace-card:hover {
+  background: rgba(255, 255, 255, 0.075);
+
+  border-color: rgba(96, 165, 250, 0.3);
+}
+
+
+.ac-workspace-avatar {
+  width: 38px;
+  height: 38px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  background: rgba(59, 130, 246, 0.15);
+
+  color: #60a5fa;
+
+  border-radius: 11px;
+}
+
+
+.ac-workspace-info {
+  min-width: 0;
+  flex: 1;
+}
+
+
+.ac-workspace-info p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  color: #f1f5f9;
+
+  font-size: 12px;
+  font-weight: 700;
+}
+
+
+.ac-workspace-info span {
+  display: block;
+
+  margin-top: 4px;
+
+  color: #8493aa;
+
+  font-size: 10px;
+}
+
+
+/* =====================================================
+   6. SIDEBAR NAVIGATION
+===================================================== */
+
+.ac-sidebar-navigation {
+  flex: 1;
+
+  min-height: 0;
+
+  padding: 25px 14px 15px;
+
+  overflow-y: auto;
+}
+
+
+.ac-nav-heading {
+  padding: 0 12px;
+
+  margin-bottom: 13px;
+
+  color: #718198;
+
+  font-size: 9px;
+  font-weight: 800;
+
+  letter-spacing: 1.6px;
+}
+
+
+.ac-nav-list {
+  display: flex;
+  flex-direction: column;
+
+  gap: 5px;
+}
+
+
+.ac-nav-item {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+
+  min-height: 44px;
+
+  padding: 0 14px;
+
+  color: #9aa9bd;
+
+  border-radius: 12px;
+
+  text-decoration: none;
+
+  font-size: 13.5px;
+  font-weight: 600;
+
+  transition:
+    color 0.25s ease,
+    background 0.25s ease,
+    transform 0.25s ease;
+}
+
+
+.ac-nav-item:hover {
+  color: #ffffff;
+
+  background: rgba(255, 255, 255, 0.065);
+
+  transform: translateX(3px);
+}
+
+
+.ac-nav-icon {
+  width: 22px;
+  height: 22px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  color: #8797ad;
+
+  transition: color 0.25s ease;
+}
+
+
+.ac-nav-item:hover .ac-nav-icon {
+  color: #93c5fd;
+}
+
+
+.ac-nav-label {
+  flex: 1;
+}
+
+
+/* Active navigation */
+
+.ac-nav-item.active {
+  color: #ffffff;
+
+  background: linear-gradient(
+    100deg,
+    #2563eb,
+    #1d4ed8
+  );
+
+  box-shadow:
+    0 5px 15px rgba(37, 99, 235, 0.25);
+}
+
+
+.ac-nav-item.active .ac-nav-icon {
+  color: #ffffff;
+}
+
+
+.ac-nav-active-indicator {
+  width: 6px;
+  height: 6px;
+
+  background: #ffffff;
+
+  border-radius: 50%;
+
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.7);
+}
+
+
+/* Scrollbar */
+
+.ac-sidebar-navigation::-webkit-scrollbar {
+  width: 4px;
+}
+
+
+.ac-sidebar-navigation::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+
+  border-radius: 10px;
+}
+
+
+/* =====================================================
+   7. SIDEBAR FOOTER
+===================================================== */
+
+.ac-sidebar-footer {
+  padding: 15px 15px 12px;
+
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+
+.ac-security-status {
+  display: flex;
+  align-items: center;
+
+  gap: 10px;
+
+  padding: 10px 5px 16px;
+
+  color: #34d399;
+}
+
+
+.ac-security-status > div {
+  flex: 1;
+}
+
+
+.ac-security-status p {
+  color: #dce5f1;
+
+  font-size: 10px;
+  font-weight: 700;
+}
+
+
+.ac-security-status span:not(.ac-security-dot) {
+  display: block;
+
+  margin-top: 3px;
+
+  color: #7d8ba1;
+
+  font-size: 9px;
+}
+
+
+.ac-security-dot {
+  width: 7px;
+  height: 7px;
+
+  background: #34d399;
+
+  border-radius: 50%;
+}
+
+
+.ac-logout-button {
+  width: 100%;
+  height: 43px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 10px;
+
+  color: #aab7c9;
+
+  background: rgba(255, 255, 255, 0.045);
+
+  border: 1px solid rgba(255, 255, 255, 0.09);
+
+  border-radius: 11px;
+
+  font-size: 12px;
+  font-weight: 650;
+
+  cursor: pointer;
+
+  transition: all 0.25s ease;
+}
+
+
+.ac-logout-button:hover {
+  color: #fda4af;
+
+  background: rgba(244, 63, 94, 0.11);
+
+  border-color: rgba(244, 63, 94, 0.3);
+}
+
+
+.ac-sidebar-version {
+  margin-top: 13px;
+
+  text-align: center;
+
+  color: #526177;
+
+  font-size: 8px;
+  font-weight: 700;
+
+  letter-spacing: 1.2px;
+}
+
+
+/* =====================================================
+   8. MAIN WRAPPER
+===================================================== */
+
+.ac-main-wrapper {
+  min-height: 100vh;
+
+  margin-left: 264px;
+
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+}
+
+
+/* =====================================================
+   9. TOP NAVIGATION BAR
+===================================================== */
+
+.ac-topbar {
+  position: sticky;
+  top: 0;
+
+  z-index: 30;
+
+  min-height: 86px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 20px;
+
+  padding: 12px 32px;
+
+  background: rgba(255, 255, 255, 0.94);
+
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+
+  border-bottom: 1px solid #e9eef5;
+}
+
+
+.ac-topbar-left {
+  display: flex;
+  align-items: center;
+
+  gap: 15px;
+
+  min-width: 0;
+}
+
+
+.ac-page-heading {
+  min-width: 0;
+}
+
+
+.ac-breadcrumb {
+  margin-bottom: 5px;
+
+  color: #94a3b8;
+
+  font-size: 10px;
+  font-weight: 600;
+}
+
+
+.ac-breadcrumb span {
+  padding: 0 5px;
+
+  color: #cbd5e1;
+}
+
+
+.ac-page-heading h2 {
+  color: #0f172a;
+
+  font-size: 20px;
+  font-weight: 800;
+
+  letter-spacing: -0.6px;
+
+  line-height: 1.25;
+}
+
+
+.ac-page-heading p {
+  margin-top: 3px;
+
+  color: #64748b;
+
+  font-size: 12px;
+}
+
+
+.ac-topbar-right {
+  display: flex;
+  align-items: center;
+
+  gap: 13px;
+
+  flex-shrink: 0;
+}
+
+
+/* =====================================================
+   10. WORKSHOP SELECTOR
+===================================================== */
+
+.ac-branch-selector {
+  height: 42px;
+
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+
+  padding: 0 12px;
+
+  color: #64748b;
+
+  background: #f8fafc;
+
+  border: 1px solid #e2e8f0;
+
+  border-radius: 11px;
+
+  transition: all 0.2s ease;
+}
+
+
+.ac-branch-selector:hover {
+  border-color: #93b4f8;
+
+  background: #ffffff;
+}
+
+
+.ac-branch-selector select {
+  max-width: 220px;
+
+  color: #334155;
+
+  background: transparent;
+
+  border: none;
+  outline: none;
+
+  font-size: 12px;
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+
+.ac-branch-selector select option {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+
+/* =====================================================
+   11. NOTIFICATION BUTTON
+===================================================== */
+
+.ac-notification-wrapper {
+  position: relative;
+}
+
+
+.ac-notification-button {
+  position: relative;
+
+  width: 43px;
+  height: 43px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  color: #64748b;
+
+  background: #ffffff;
+
+  border: 1px solid #e2e8f0;
+
+  border-radius: 12px;
+
+  cursor: pointer;
+
+  transition: all 0.25s ease;
+}
+
+
+.ac-notification-button:hover,
+.ac-notification-button.active {
+  color: #2563eb;
+
+  background: #eff6ff;
+
+  border-color: #bfdbfe;
+}
+
+
+.ac-notification-count {
+  position: absolute;
+
+  top: -6px;
+  right: -6px;
+
+  min-width: 19px;
+  height: 19px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0 4px;
+
+  color: #ffffff;
+
+  background: #ef4444;
+
+  border: 2px solid #ffffff;
+
+  border-radius: 20px;
+
+  font-size: 9px;
+  font-weight: 800;
+}
+
+
+/* =====================================================
+   12. NOTIFICATION DROPDOWN
+===================================================== */
+
+.ac-notification-dropdown {
+  position: absolute;
+
+  top: calc(100% + 13px);
+  right: 0;
+
+  width: 355px;
+  max-width: calc(100vw - 30px);
+
+  overflow: hidden;
+
+  background: #ffffff;
+
+  border: 1px solid #e2e8f0;
+
+  border-radius: 16px;
+
+  box-shadow:
+    0 18px 50px rgba(15, 23, 42, 0.14);
+
+  animation: acDropdown 0.2s ease;
+}
+
+
+@keyframes acDropdown {
+  from {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+
+.ac-notification-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 10px;
+
+  padding: 17px;
+
+  border-bottom: 1px solid #edf1f6;
+}
+
+
+.ac-notification-header h3 {
+  color: #0f172a;
+
+  font-size: 13px;
+  font-weight: 800;
+}
+
+
+.ac-notification-header p {
+  margin-top: 4px;
+
+  color: #94a3b8;
+
+  font-size: 10px;
+}
+
+
+.ac-notification-header button {
+  display: flex;
+  align-items: center;
+
+  gap: 5px;
+
+  color: #2563eb;
+
+  background: transparent;
+
+  border: none;
+
+  font-size: 10px;
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+
+.ac-notification-header button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+
+.ac-notification-list {
+  max-height: 330px;
+
+  overflow-y: auto;
+}
+
+
+.ac-notification-item {
+  position: relative;
+
+  display: flex;
+  align-items: flex-start;
+
+  gap: 11px;
+
+  padding: 15px;
+
+  border-bottom: 1px solid #f1f5f9;
+
+  transition: background 0.2s ease;
+}
+
+
+.ac-notification-item:hover {
+  background: #f8fafc;
+}
+
+
+.ac-notification-item.unread {
+  background: #f0f6ff;
+}
+
+
+.ac-notification-icon {
+  width: 32px;
+  height: 32px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  color: #2563eb;
+
+  background: #dbeafe;
+
+  border-radius: 10px;
+}
+
+
+.ac-notification-item h4 {
+  color: #1e293b;
+
+  font-size: 11px;
+  font-weight: 750;
+}
+
+
+.ac-notification-item p {
+  margin-top: 4px;
+
+  color: #64748b;
+
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+
+.ac-unread-dot {
+  width: 7px;
+  height: 7px;
+
+  flex-shrink: 0;
+
+  margin-top: 5px;
+
+  background: #2563eb;
+
+  border-radius: 50%;
+}
+
+
+.ac-empty-notifications {
+  min-height: 140px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 10px;
+
+  color: #94a3b8;
+
+  font-size: 11px;
+}
+
+
+/* =====================================================
+   13. USER PROFILE
+===================================================== */
+
+.ac-profile {
+  display: flex;
+  align-items: center;
+
+  gap: 11px;
+
+  padding-left: 16px;
+
+  border-left: 1px solid #e2e8f0;
+}
+
+
+.ac-profile-avatar {
+  width: 41px;
+  height: 41px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  color: #ffffff;
+
+  background: linear-gradient(
+    135deg,
+    #2563eb,
+    #4f46e5
+  );
+
+  border: 3px solid #eff6ff;
+
+  border-radius: 50%;
+
+  font-size: 13px;
+  font-weight: 800;
+
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.15);
+}
+
+
+.ac-profile-info {
+  min-width: 0;
+}
+
+
+.ac-profile-info p {
+  max-width: 140px;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  color: #1e293b;
+
+  font-size: 11px;
+  font-weight: 800;
+}
+
+
+.ac-profile-info span {
+  display: block;
+
+  margin-top: 4px;
+
+  color: #64748b;
+
+  font-size: 10px;
+
+  text-transform: capitalize;
+}
+
+
+.ac-profile-settings {
+  color: #94a3b8;
+
+  margin-left: 3px;
+}
+
+
+/* =====================================================
+   14. MOBILE MENU BUTTON
+===================================================== */
+
+.ac-mobile-menu-button {
+  display: none;
+
+  width: 42px;
+  height: 42px;
+
+  align-items: center;
+  justify-content: center;
+
+  color: #334155;
+
+  background: #ffffff;
+
+  border: 1px solid #e2e8f0;
+
+  border-radius: 11px;
+
+  cursor: pointer;
+}
+
+
+.ac-mobile-close {
+  position: absolute;
+
+  top: 15px;
+  left: 277px;
+
+  width: 38px;
+  height: 38px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  color: #0f172a;
+
+  background: #ffffff;
+
+  border: none;
+
+  border-radius: 50%;
+
+  cursor: pointer;
+}
+
+
+/* =====================================================
+   15. MOBILE DRAWER
+===================================================== */
+
+.ac-mobile-overlay {
+  position: fixed;
+  inset: 0;
+
+  z-index: 100;
+
+  display: flex;
+
+  animation: acFadeIn 0.2s ease;
+}
+
+
+@keyframes acFadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+
+.ac-mobile-backdrop {
+  position: absolute;
+  inset: 0;
+
+  background: rgba(2, 6, 23, 0.65);
+
+  backdrop-filter: blur(3px);
+}
+
+
+.ac-mobile-sidebar {
+  position: relative;
+
+  z-index: 2;
+
+  width: 264px;
+  height: 100%;
+
+  animation: acSlideIn 0.25s ease;
+}
+
+
+@keyframes acSlideIn {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+
+/* =====================================================
+   16. DASHBOARD CONTENT
+===================================================== */
+
+.ac-dashboard-content {
+  width: 100%;
+
+  flex: 1;
+
+  padding: 30px 32px 35px;
+
+  background: var(--ac-background);
+}
+
+
+.ac-dashboard-content-inner {
+  width: 100%;
+  max-width: 1520px;
+
+  margin: 0 auto;
+
+  min-width: 0;
+}
+
+
+/* =====================================================
+   17. DASHBOARD FOOTER
+===================================================== */
+
+.ac-dashboard-footer {
+  min-height: 48px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 15px;
+
+  padding: 10px 32px;
+
+  background: #ffffff;
+
+  border-top: 1px solid #e9eef5;
+
+  color: #94a3b8;
+
+  font-size: 10px;
+  font-weight: 600;
+}
+
+
+/* =====================================================
+   18. LOADING SCREEN
+===================================================== */
+
+.ac-loading-screen {
+  width: 100%;
+  min-height: 100vh;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background:
+    radial-gradient(
+      circle at center,
+      #eff6ff,
+      #f8fafc 65%
+    );
+}
+
+
+.ac-loading-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  gap: 15px;
+}
+
+
+.ac-loading-logo {
+  width: 60px;
+  height: 60px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  color: #ffffff;
+
+  background: linear-gradient(
+    135deg,
+    #2563eb,
+    #1d4ed8
+  );
+
+  border-radius: 18px;
+
+  box-shadow: 0 10px 25px rgba(37, 99, 235, 0.25);
+}
+
+
+.ac-loading-spinner {
+  width: 32px;
+  height: 32px;
+
+  border: 3px solid #dbeafe;
+  border-top-color: #2563eb;
+
+  border-radius: 50%;
+
+  animation: acSpin 0.8s linear infinite;
+}
+
+
+@keyframes acSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+
+.ac-loading-content h2 {
+  color: #0f172a;
+
+  font-size: 19px;
+  font-weight: 800;
+}
+
+
+.ac-loading-content p {
+  color: #64748b;
+
+  font-size: 11px;
+  font-weight: 600;
+}
+
+
+/* =====================================================
+   19. TABLET RESPONSIVENESS
+===================================================== */
+
+@media (max-width: 1100px) {
+
+  .ac-topbar {
+    padding-left: 22px;
+    padding-right: 22px;
+  }
+
+  .ac-dashboard-content {
+    padding: 25px 22px;
+  }
+
+  .ac-topbar-right {
+    gap: 9px;
+  }
+
+  .ac-profile {
+    padding-left: 10px;
+  }
+
+}
+
+
+/* =====================================================
+   20. MOBILE RESPONSIVENESS
+===================================================== */
+
+@media (max-width: 1023px) {
+
+  .ac-sidebar {
+    display: none;
+  }
+
+  .ac-main-wrapper {
+    margin-left: 0;
+  }
+
+  .ac-mobile-menu-button {
+    display: flex;
+  }
+
+}
+
+
+@media (max-width: 640px) {
+
+  .ac-topbar {
+    min-height: 74px;
+
+    padding: 10px 14px;
+
+    gap: 10px;
+  }
+
+  .ac-topbar-left {
+    gap: 9px;
+  }
+
+  .ac-page-heading h2 {
+    font-size: 15px;
+  }
+
+  .ac-page-heading p {
+    display: none;
+  }
+
+  .ac-breadcrumb {
+    font-size: 9px;
+  }
+
+  .ac-topbar-right {
+    gap: 8px;
+  }
+
+  .ac-branch-selector {
+    display: none;
+  }
+
+  .ac-notification-button {
+    width: 38px;
+    height: 38px;
+  }
+
+  .ac-profile {
+    padding-left: 8px;
+    gap: 0;
+
+    border-left: none;
+  }
+
+  .ac-profile-avatar {
+    width: 36px;
+    height: 36px;
+  }
+
+  .ac-profile-info,
+  .ac-profile-settings {
+    display: none;
+  }
+
+  .ac-dashboard-content {
+    padding: 20px 14px 25px;
+  }
+
+  .ac-dashboard-footer {
+    padding: 12px 15px;
+
+    font-size: 9px;
+  }
+
+  .ac-dashboard-footer span:last-child {
+    display: none;
+  }
+
+  .ac-notification-dropdown {
+    right: -48px;
+    width: 310px;
+  }
+
+}
+
+
+/* =====================================================
+   21. ACCESSIBILITY
+===================================================== */
+
+.ac-dashboard-shell button:focus-visible,
+.ac-dashboard-shell a:focus-visible,
+.ac-dashboard-shell select:focus-visible {
+  outline: 3px solid rgba(59, 130, 246, 0.45);
+
+  outline-offset: 3px;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+  .ac-dashboard-shell *,
+  .ac-dashboard-shell *::before,
+  .ac-dashboard-shell *::after {
+    animation-duration: 0.01ms !important;
+
+    animation-iteration-count: 1 !important;
+
+    transition-duration: 0.01ms !important;
+  }
+
+}

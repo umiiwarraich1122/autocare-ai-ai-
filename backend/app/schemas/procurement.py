@@ -68,6 +68,7 @@ class ProcurementOrderResponse(BaseModel):
     supplier_name: Optional[str] = None
     status: str
     invoice_reference: Optional[str] = None
+    receipt_filename: Optional[str] = None
     total_amount: Decimal
     notes: Optional[str] = None
     created_by: int

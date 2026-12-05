@@ -1,0 +1,673 @@
+/* =====================================================
+   AUTOCARE AI
+   BRANCH MANAGEMENT - PREMIUM UI
+===================================================== */
+
+.branches-page {
+  --branch-primary: #2563eb;
+  --branch-primary-dark: #1d4ed8;
+  --branch-primary-light: #eff6ff;
+
+  --branch-dark: #0f172a;
+  --branch-muted: #64748b;
+
+  --branch-border: #e8edf5;
+  --branch-surface: #ffffff;
+
+  width: 100%;
+  min-width: 0;
+
+  color: var(--branch-dark);
+
+  font-family: var(--font-inter), Inter, sans-serif;
+
+  animation: branchPageEnter 0.45s ease;
+}
+
+@keyframes branchPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+
+/* =====================================================
+   MAIN SECTION CARDS
+===================================================== */
+
+.branches-page > .space-y-6 > div {
+  background: var(--branch-surface);
+
+  border: 1px solid var(--branch-border);
+
+  border-radius: 18px;
+
+  box-shadow:
+    0 2px 5px rgba(15, 23, 42, 0.02),
+    0 8px 25px rgba(15, 23, 42, 0.035);
+
+  transition:
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+}
+
+.branches-page > .space-y-6 > div:hover {
+  box-shadow:
+    0 8px 28px rgba(15, 23, 42, 0.055);
+}
+
+
+/* =====================================================
+   SECTION HEADINGS
+===================================================== */
+
+.branches-page h3 {
+  color: #0f172a;
+
+  font-size: 17px;
+
+  font-weight: 800;
+
+  letter-spacing: -0.45px;
+}
+
+.branches-page h3 + p {
+  margin-top: 6px;
+
+  color: #8290a5;
+
+  font-size: 11px;
+
+  line-height: 1.7;
+}
+
+.branches-page h4 {
+  color: #172554;
+
+  font-size: 13px;
+
+  font-weight: 750;
+
+  letter-spacing: -0.2px;
+}
+
+
+/* =====================================================
+   PRIMARY BUTTONS
+===================================================== */
+
+.branches-page button {
+  cursor: pointer;
+
+  transition:
+    background 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.25s ease;
+}
+
+.branches-page button:active {
+  transform: scale(0.98);
+}
+
+
+/* New Branch Button */
+
+.branches-page button.bg-blue-600 {
+  background: linear-gradient(
+    135deg,
+    #3478f6,
+    #1d4ed8
+  );
+
+  border: 1px solid #2563eb;
+
+  border-radius: 11px;
+
+  padding: 11px 17px;
+
+  box-shadow:
+    0 5px 14px rgba(37, 99, 235, 0.19);
+}
+
+.branches-page button.bg-blue-600:hover {
+  background: linear-gradient(
+    135deg,
+    #2563eb,
+    #1e40af
+  );
+
+  box-shadow:
+    0 7px 18px rgba(37, 99, 235, 0.27);
+
+  transform: translateY(-2px);
+}
+
+
+/* Staff Button */
+
+.branches-page button.bg-slate-900 {
+  background: linear-gradient(
+    135deg,
+    #172554,
+    #0f172a
+  );
+
+  border-radius: 11px;
+
+  padding: 11px 17px;
+}
+
+.branches-page button.bg-slate-900:hover {
+  background: #1e3a8a;
+
+  box-shadow:
+    0 5px 15px rgba(15, 23, 42, 0.16);
+
+  transform: translateY(-2px);
+}
+
+
+/* =====================================================
+   BRANCH CARDS
+===================================================== */
+
+.branches-page .grid > div.cursor-pointer {
+  position: relative;
+
+  min-width: 0;
+
+  padding: 19px;
+
+  background: #ffffff;
+
+  border: 1px solid #e8edf5;
+
+  border-radius: 15px;
+
+  box-shadow:
+    0 2px 6px rgba(15, 23, 42, 0.025);
+
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease,
+    border-color 0.3s ease,
+    background 0.3s ease;
+}
+
+.branches-page .grid > div.cursor-pointer:hover {
+  transform: translateY(-4px);
+
+  border-color: #b7d0ff;
+
+  box-shadow:
+    0 12px 25px rgba(37, 99, 235, 0.09);
+}
+
+
+/* Selected Branch */
+
+.branches-page .grid > div.cursor-pointer.border-blue-500 {
+  background: linear-gradient(
+    145deg,
+    #f5f9ff,
+    #ffffff
+  );
+
+  border: 1px solid #6ea2ff;
+
+  box-shadow:
+    0 0 0 3px rgba(37, 99, 235, 0.08),
+    0 8px 20px rgba(37, 99, 235, 0.07);
+}
+
+
+/* Branch Icon */
+
+.branches-page .grid > div.cursor-pointer .bg-blue-600 {
+  width: 43px;
+  height: 43px;
+
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  background: linear-gradient(
+    135deg,
+    #3b82f6,
+    #1d4ed8
+  );
+
+  border-radius: 12px;
+
+  box-shadow:
+    0 5px 12px rgba(37, 99, 235, 0.2);
+}
+
+
+/* Branch Details */
+
+.branches-page .grid > div.cursor-pointer .mt-3 {
+  padding-top: 13px;
+
+  border-top: 1px solid #edf1f7;
+}
+
+.branches-page .grid > div.cursor-pointer .mt-3 p {
+  display: flex;
+
+  align-items: flex-start;
+
+  gap: 8px;
+
+  padding: 4px 0;
+
+  color: #64748b;
+
+  font-size: 11px;
+
+  line-height: 1.6;
+}
+
+.branches-page .grid > div.cursor-pointer .mt-3 svg {
+  flex-shrink: 0;
+
+  margin-top: 2px;
+
+  color: #3b82f6;
+}
+
+
+/* Status Text */
+
+.branches-page .text-emerald-600 {
+  color: #059669;
+}
+
+.branches-page .text-rose-600 {
+  color: #e11d48;
+}
+
+
+/* =====================================================
+   BRANCH STATUS BUTTON
+===================================================== */
+
+.branches-page .grid > div.cursor-pointer button {
+  width: 34px;
+  height: 34px;
+
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 9px;
+
+  color: #64748b;
+
+  background: #f8fafc;
+
+  border: 1px solid #e2e8f0;
+}
+
+.branches-page .grid > div.cursor-pointer button:hover {
+  color: #2563eb;
+
+  background: #eff6ff;
+
+  border-color: #bfdbfe;
+}
+
+
+/* =====================================================
+   FORMS
+===================================================== */
+
+.branches-page form {
+  padding: 22px;
+
+  background: #f8faff;
+
+  border: 1px solid #e1eafa;
+
+  border-radius: 15px;
+
+  animation: branchFormEnter 0.3s ease;
+}
+
+@keyframes branchFormEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+
+.branches-page form input,
+.branches-page form select {
+  width: 100%;
+
+  min-width: 0;
+
+  height: 43px;
+
+  padding: 0 13px;
+
+  color: #1e293b;
+
+  background: #ffffff;
+
+  border: 1px solid #e2e8f0;
+
+  border-radius: 10px;
+
+  font-family: inherit;
+
+  font-size: 11px;
+
+  font-weight: 500;
+
+  outline: none;
+
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.branches-page form input::placeholder {
+  color: #9aa7b8;
+}
+
+.branches-page form input:hover,
+.branches-page form select:hover {
+  border-color: #bfdbfe;
+}
+
+.branches-page form input:focus,
+.branches-page form select:focus {
+  border-color: #3b82f6;
+
+  box-shadow:
+    0 0 0 3px rgba(59, 130, 246, 0.11);
+}
+
+
+/* Form Action Buttons */
+
+.branches-page form button {
+  min-height: 39px;
+
+  padding: 0 17px;
+
+  border-radius: 9px;
+
+  font-size: 11px;
+
+  font-weight: 700;
+}
+
+.branches-page form button[type="submit"] {
+  background: #2563eb;
+
+  color: #ffffff;
+
+  box-shadow:
+    0 4px 10px rgba(37, 99, 235, 0.15);
+}
+
+.branches-page form button[type="submit"]:hover {
+  background: #1d4ed8;
+}
+
+.branches-page form button[type="button"] {
+  background: #ffffff;
+
+  border: 1px solid #e2e8f0;
+
+  color: #64748b;
+}
+
+.branches-page form button[type="button"]:hover {
+  background: #f1f5f9;
+
+  color: #334155;
+}
+
+
+/* =====================================================
+   STAFF TABLE
+===================================================== */
+
+.branches-page table {
+  width: 100%;
+
+  border-collapse: separate;
+
+  border-spacing: 0;
+
+  background: #ffffff;
+}
+
+.branches-page table thead {
+  background: #f5f8fc;
+}
+
+.branches-page table th {
+  padding: 15px 16px;
+
+  color: #718096;
+
+  font-size: 10px;
+
+  font-weight: 800;
+
+  letter-spacing: 0.9px;
+
+  white-space: nowrap;
+
+  border-bottom: 1px solid #e8edf5;
+}
+
+.branches-page table th:first-child {
+  border-radius: 10px 0 0 0;
+}
+
+.branches-page table th:last-child {
+  border-radius: 0 10px 0 0;
+}
+
+.branches-page table td {
+  padding: 16px;
+
+  border-bottom: 1px solid #f0f3f8;
+
+  vertical-align: middle;
+
+  font-size: 11px;
+}
+
+.branches-page table tbody tr {
+  transition: background 0.2s ease;
+}
+
+.branches-page table tbody tr:hover {
+  background: #f7faff;
+}
+
+.branches-page table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+
+/* Role Badge */
+
+.branches-page table td span {
+  white-space: nowrap;
+}
+
+
+/* Staff Action Buttons */
+
+.branches-page table td button {
+  padding: 7px 12px;
+
+  background: #ffffff;
+
+  border: 1px solid #e2e8f0;
+
+  border-radius: 8px;
+
+  color: #475569;
+
+  font-size: 10px;
+
+  font-weight: 700;
+}
+
+.branches-page table td button:hover {
+  color: #2563eb;
+
+  background: #eff6ff;
+
+  border-color: #bfdbfe;
+}
+
+
+/* =====================================================
+   SUCCESS AND ERROR MESSAGES
+===================================================== */
+
+.branches-page .border-emerald-200.bg-emerald-50,
+.branches-page .border-rose-200.bg-rose-50 {
+  position: relative;
+
+  display: flex;
+
+  align-items: center;
+
+  min-height: 48px;
+
+  padding: 13px 17px;
+
+  border-radius: 12px;
+
+  font-size: 12px;
+
+  box-shadow:
+    0 4px 12px rgba(15, 23, 42, 0.035);
+
+  animation: branchFormEnter 0.3s ease;
+}
+
+
+/* =====================================================
+   RESPONSIVE DESIGN
+===================================================== */
+
+@media (max-width: 1024px) {
+
+  .branches-page .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+}
+
+
+@media (max-width: 768px) {
+
+  .branches-page > .space-y-6 {
+    gap: 18px;
+  }
+
+  .branches-page > .space-y-6 > div {
+    padding: 19px;
+  }
+
+  .branches-page h3 {
+    font-size: 15px;
+  }
+
+  .branches-page .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .branches-page form {
+    padding: 15px;
+  }
+
+}
+
+
+@media (max-width: 540px) {
+
+  .branches-page > .space-y-6 > div {
+    padding: 15px;
+    border-radius: 14px;
+  }
+
+  .branches-page .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .branches-page h3 {
+    font-size: 14px;
+  }
+
+  .branches-page h3 + p {
+    font-size: 10px;
+  }
+
+  .branches-page form {
+    padding: 13px;
+  }
+
+  .branches-page form input,
+  .branches-page form select {
+    height: 42px;
+  }
+
+  .branches-page table {
+    min-width: 650px;
+  }
+
+}
+
+
+/* =====================================================
+   ACCESSIBILITY
+===================================================== */
+
+.branches-page button:focus-visible,
+.branches-page input:focus-visible,
+.branches-page select:focus-visible {
+  outline: 3px solid rgba(59, 130, 246, 0.25);
+
+  outline-offset: 2px;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+  .branches-page *,
+  .branches-page *::before,
+  .branches-page *::after {
+    animation-duration: 0.01ms !important;
+
+    transition-duration: 0.01ms !important;
+  }
+
+}

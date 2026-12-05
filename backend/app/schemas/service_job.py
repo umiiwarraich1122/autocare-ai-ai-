@@ -75,10 +75,41 @@ class ServiceJobResponse(BaseModel):
     notes: Optional[str] = None
     symptoms: Optional[str] = None
     created_at: datetime
+    updated_at: Optional[datetime] = None
 
     vehicle_label: Optional[str] = None
     customer_name: Optional[str] = None
     workshop_name: Optional[str] = None
     tasks: List[JobTaskResponse] = []
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ServiceFeedbackCreate(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    comment: Optional[str] = Field(default=None, max_length=1500)
+    has_dispute: bool = False
+    disputed_item: Optional[str] = Field(default=None, max_length=300)
+
+
+class ServiceFeedbackReview(BaseModel):
+    dispute_status: str = Field(pattern="^(reviewed|resolved)$")
+    manager_resolution_note: str = Field(min_length=3, max_length=1000)
+
+
+class ServiceFeedbackResponse(BaseModel):
+    id: int
+    job_id: int
+    workshop_id: int
+    customer_id: int
+    customer_name: Optional[str] = None
+    rating: int
+    comment: Optional[str] = None
+    has_dispute: bool
+    disputed_item: Optional[str] = None
+    dispute_status: str
+    manager_resolution_note: Optional[str] = None
+    reviewed_by: Optional[int] = None
+    created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

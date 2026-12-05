@@ -1,0 +1,32 @@
+/* =========================================
+   AUTOCARE AI - EXECUTIVE DASHBOARD STYLES
+   Clean polish layer working seamlessly
+   alongside Tailwind v4 utilities
+========================================= */
+
+.dashboard-overview {
+  width: 100%;
+  max-width: 100%;
+  color: #0f172a;
+  padding-bottom: 24px;
+  animation: dashboardFadeIn 0.35s ease;
+}
+
+@keyframes dashboardFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dashboard-overview table {
+  border-collapse: collapse;
+}
+
+.dashboard-overview tbody tr {
+  transition: background-color 0.2s ease;
+}

@@ -88,6 +88,11 @@ class Invoice(Base):
         back_populates="invoice",
         cascade="all, delete-orphan"
     )
+    adjustments = relationship(
+        "InvoiceAdjustment",
+        back_populates="invoice",
+        cascade="all, delete-orphan"
+    )
 
 
 class InvoiceLine(Base):
@@ -126,3 +131,18 @@ class InvoiceLine(Base):
 
     # Relationships
     invoice = relationship("Invoice", back_populates="lines")
+
+
+class InvoiceAdjustment(Base):
+    __tablename__ = "invoice_adjustments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    invoice_id = Column(Integer, ForeignKey("invoices.id"), nullable=False)
+    workshop_id = Column(Integer, ForeignKey("workshops.id"), nullable=False)
+    adjustment_type = Column(String(30), default="credit_note", nullable=False)  # credit_note | surcharge
+    amount = Column(Numeric(14, 2), nullable=False)
+    reason = Column(Text, nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    invoice = relationship("Invoice", back_populates="adjustments")

@@ -1,0 +1,537 @@
+/* =========================================
+   AUTOCARE AI - INVOICES MODULE
+   Premium Professional SaaS Design
+========================================= */
+
+.invoices-page {
+  width: 100%;
+  min-width: 0;
+  padding-bottom: 28px;
+  color: #172033;
+}
+
+/* =========================================
+   MAIN INVOICE CARD
+========================================= */
+
+.invoices-page > div.overflow-hidden.rounded-2xl {
+  background: #ffffff;
+  border: 1px solid #e7ebf2;
+  border-radius: 18px;
+  box-shadow:
+    0 2px 5px rgba(15, 23, 42, 0.025),
+    0 12px 35px rgba(15, 23, 42, 0.035);
+  transition: box-shadow 0.25s ease;
+}
+
+.invoices-page > div.overflow-hidden.rounded-2xl:hover {
+  box-shadow:
+    0 4px 10px rgba(15, 23, 42, 0.035),
+    0 16px 40px rgba(15, 23, 42, 0.045);
+}
+
+/* =========================================
+   CARD HEADER
+========================================= */
+
+.invoices-page .border-b.border-slate-100.p-6 {
+  padding: 25px 27px;
+  background: linear-gradient(
+    110deg,
+    #ffffff 0%,
+    #f9fbff 100%
+  );
+  border-bottom: 1px solid #edf0f5;
+}
+
+.invoices-page .border-b.border-slate-100.p-6 h3 {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.35px;
+  color: #172033;
+}
+
+.invoices-page .border-b.border-slate-100.p-6 h3 svg {
+  width: 19px;
+  height: 19px;
+  padding: 3px;
+  box-sizing: content-box;
+  background: #eff6ff;
+  border-radius: 8px;
+}
+
+.invoices-page .border-b.border-slate-100.p-6 p {
+  margin-top: 6px;
+  color: #8490a3;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+/* =========================================
+   TABLE CONTAINER
+========================================= */
+
+.invoices-page .overflow-x-auto {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.invoices-page .overflow-x-auto::-webkit-scrollbar {
+  height: 6px;
+}
+
+.invoices-page .overflow-x-auto::-webkit-scrollbar-track {
+  background: #f8fafc;
+}
+
+.invoices-page .overflow-x-auto::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 20px;
+}
+
+/* =========================================
+   MAIN INVOICE TABLE
+========================================= */
+
+.invoices-page table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.invoices-page table thead {
+  background: #f8faff;
+}
+
+.invoices-page table thead th {
+  padding: 15px 18px;
+  color: #8792a5;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  border-bottom: 1px solid #edf0f5;
+}
+
+.invoices-page table tbody tr {
+  background: #ffffff;
+  transition:
+    background 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.invoices-page table tbody tr:hover {
+  background: #f8faff;
+}
+
+.invoices-page table tbody td {
+  padding: 16px 18px;
+  vertical-align: middle;
+  border-bottom: 1px solid #f0f2f6;
+}
+
+.invoices-page table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Invoice number */
+
+.invoices-page table tbody td:first-child {
+  white-space: nowrap;
+  letter-spacing: 0.1px;
+}
+
+/* Customer information */
+
+.invoices-page table tbody td p:first-child {
+  line-height: 1.5;
+}
+
+.invoices-page table tbody td p:last-child {
+  margin-top: 3px;
+  line-height: 1.5;
+}
+
+/* Amounts */
+
+.invoices-page table tbody td:nth-child(4),
+.invoices-page table tbody td:nth-child(5),
+.invoices-page table tbody td:nth-child(6) {
+  white-space: nowrap;
+}
+
+/* =========================================
+   STATUS BADGES
+========================================= */
+
+.invoices-page table tbody td span.rounded-full {
+  min-height: 25px;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  font-size: 10px;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+.invoices-page table tbody td span.bg-emerald-50 {
+  background: #ecfdf5;
+  border-color: #c8f1dc;
+  color: #07834e;
+}
+
+.invoices-page table tbody td span.bg-amber-50 {
+  background: #fff8e8;
+  border-color: #f6e5b5;
+  color: #a66b08;
+}
+
+/* =========================================
+   ACTION BUTTONS
+========================================= */
+
+.invoices-page table tbody td:last-child > div {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+
+.invoices-page table tbody td:last-child button {
+  min-height: 32px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.invoices-page table tbody td:last-child button:first-child {
+  background: #ffffff;
+  border: 1px solid #e1e7f0;
+  color: #475569;
+}
+
+.invoices-page table tbody td:last-child button:first-child:hover {
+  background: #f1f6ff;
+  border-color: #b8d2ff;
+  color: #2563eb;
+  transform: translateY(-1px);
+}
+
+.invoices-page table tbody td:last-child button:last-child {
+  box-shadow: 0 3px 8px rgba(37, 99, 235, 0.15);
+}
+
+.invoices-page table tbody td:last-child button:last-child:hover {
+  box-shadow: 0 5px 13px rgba(37, 99, 235, 0.25);
+  transform: translateY(-1px);
+}
+
+.invoices-page button:active {
+  transform: scale(0.98);
+}
+
+.invoices-page button:focus-visible {
+  outline: 3px solid rgba(59, 130, 246, 0.2);
+  outline-offset: 2px;
+}
+
+/* =========================================
+   MESSAGE NOTIFICATIONS
+========================================= */
+
+.invoices-page > div > div.rounded-xl.border.px-4 {
+  padding: 13px 17px;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.025);
+}
+
+.invoices-page .border-emerald-200 {
+  border-color: #b7efd2;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.invoices-page .border-rose-200 {
+  border-color: #fecdd3;
+  background: #fff1f2;
+  color: #be123c;
+}
+
+/* =========================================
+   INVOICE MODAL
+========================================= */
+
+.invoices-page .fixed.inset-0 {
+  z-index: 100;
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  animation: invoiceOverlayIn 0.2s ease;
+}
+
+.invoices-page .fixed.inset-0 > div {
+  max-height: 90vh;
+  padding: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.22);
+  animation: invoiceModalIn 0.25s ease;
+}
+
+/* Modal heading */
+
+.invoices-page .fixed.inset-0 h2 {
+  font-size: 23px;
+  font-weight: 850;
+  letter-spacing: -0.7px;
+  color: #111827;
+}
+
+.invoices-page .fixed.inset-0 .border-b.border-slate-200 {
+  padding-bottom: 19px;
+}
+
+.invoices-page .fixed.inset-0 .border-b.border-slate-200 p {
+  line-height: 1.7;
+}
+
+/* Modal information section */
+
+.invoices-page .fixed.inset-0 .bg-slate-50 {
+  padding: 17px;
+  border: 1px solid #edf0f5;
+  border-radius: 12px;
+  background: #f8faff;
+}
+
+.invoices-page .fixed.inset-0 .bg-slate-50 p {
+  line-height: 1.7;
+}
+
+/* =========================================
+   MODAL ACTION BUTTONS
+========================================= */
+
+.invoices-page .fixed.inset-0 button {
+  transition: all 0.2s ease;
+}
+
+.invoices-page .fixed.inset-0 button:first-child {
+  box-shadow: 0 3px 8px rgba(37, 99, 235, 0.16);
+}
+
+.invoices-page .fixed.inset-0 button:first-child:hover {
+  background: #1d4ed8;
+  transform: translateY(-1px);
+}
+
+.invoices-page .fixed.inset-0 button:last-child {
+  border-radius: 10px;
+}
+
+.invoices-page .fixed.inset-0 button:last-child:hover {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+/* =========================================
+   RECEIPT DETAILS TABLE
+========================================= */
+
+.invoices-page .fixed.inset-0 table {
+  width: 100%;
+  margin-top: 5px;
+}
+
+.invoices-page .fixed.inset-0 table thead th {
+  padding: 12px 8px;
+  color: #8792a5;
+  font-size: 9px;
+  letter-spacing: 0.8px;
+  border-bottom: 1px solid #e8edf4;
+}
+
+.invoices-page .fixed.inset-0 table tbody td {
+  padding: 13px 8px;
+  font-size: 11px;
+  border-bottom: 1px solid #f0f2f6;
+}
+
+.invoices-page .fixed.inset-0 table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* =========================================
+   INVOICE TOTALS
+========================================= */
+
+.invoices-page .fixed.inset-0 .border-t.border-slate-200 {
+  border-color: #e8edf4;
+}
+
+.invoices-page .fixed.inset-0 .mt-5 {
+  padding-top: 17px;
+}
+
+.invoices-page .fixed.inset-0 .mt-5 > div {
+  padding: 4px 0;
+}
+
+.invoices-page .fixed.inset-0 .mt-5 > div:last-child {
+  margin-top: 9px;
+  padding-top: 15px;
+  border-top: 1px dashed #cbd5e1;
+  font-size: 16px;
+}
+
+/* =========================================
+   ANIMATIONS
+========================================= */
+
+@keyframes invoiceOverlayIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes invoiceModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1024px) {
+  .invoices-page .border-b.border-slate-100.p-6 {
+    padding: 21px;
+  }
+
+  .invoices-page table thead th,
+  .invoices-page table tbody td {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .invoices-page {
+    padding-bottom: 18px;
+  }
+
+  .invoices-page .border-b.border-slate-100.p-6 {
+    padding: 18px;
+  }
+
+  .invoices-page .border-b.border-slate-100.p-6 h3 {
+    font-size: 14px;
+  }
+
+  .invoices-page .fixed.inset-0 {
+    padding: 10px;
+  }
+
+  .invoices-page .fixed.inset-0 > div {
+    max-height: 94vh;
+    padding: 19px;
+    border-radius: 15px;
+  }
+
+  .invoices-page .fixed.inset-0 h2 {
+    font-size: 19px;
+  }
+
+  .invoices-page .fixed.inset-0 .bg-slate-50 {
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .invoices-page .fixed.inset-0 table {
+    min-width: 540px;
+  }
+
+  .invoices-page .fixed.inset-0 .mt-5 > div:last-child {
+    font-size: 14px;
+  }
+}
+
+/* =========================================
+   PRINT / SAVE PDF
+========================================= */
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .invoices-page .fixed.inset-0,
+  .invoices-page .fixed.inset-0 > div,
+  .invoices-page .fixed.inset-0 > div * {
+    visibility: visible !important;
+  }
+
+  .invoices-page .fixed.inset-0 {
+    position: absolute !important;
+    inset: 0 !important;
+    display: block !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+  }
+
+  .invoices-page .fixed.inset-0 > div {
+    position: relative !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .invoices-page .print\:hidden {
+    display: none !important;
+  }
+
+  .invoices-page .fixed.inset-0 table {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .invoices-page .fixed.inset-0 table th,
+  .invoices-page .fixed.inset-0 table td {
+    color: #111827 !important;
+    border-color: #e5e7eb !important;
+  }
+
+  .invoices-page .fixed.inset-0 .bg-slate-50 {
+    background: #f8fafc !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

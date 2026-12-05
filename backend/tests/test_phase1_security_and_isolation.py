@@ -247,3 +247,185 @@ def test_customer_ownership_and_appointment_to_invoice_flow():
     # Customer 1 can see invoice, Customer 2 gets 403
     assert client.get(f"/invoices/{inv_id}", headers=h_cust1).status_code == 200
     assert client.get(f"/invoices/{inv_id}", headers=h_cust2).status_code == 403
+
+
+def test_owner_analytics_assistant_and_csv_export():
+    ids = _seed_two_branches()
+    h_owner = _login("owner@test.com")
+    h_mgr2 = _login("mgr2@test.com")
+    h_cust1 = _login("cust1@test.com")
+
+    # Owner gets cross-branch analytics for both branches
+    r_owner = client.get("/dashboard/owner-analytics?period=all", headers=h_owner)
+    assert r_owner.status_code == 200
+    body = r_owner.json()
+    assert body["total_branches"] == 2
+    assert len(body["branches"]) == 2
+    assert "sales_forecast" in body
+    assert "balance_disclaimer" in body
+
+    # Manager 2 cannot view Branch 1 analytics (branch isolation)
+    assert client.get(f"/dashboard/owner-analytics?workshop_id={ids['b1']}", headers=h_mgr2).status_code == 403
+
+    # Customer cannot access Owner/Manager analytics, assistant, or CSV export
+    assert client.get("/dashboard/owner-analytics", headers=h_cust1).status_code == 403
+    assert client.post("/dashboard/assistant", headers=h_cust1, json={"question": "Show revenue"}).status_code == 403
+    assert client.get("/dashboard/export-summary", headers=h_cust1).status_code == 403
+
+    # Bounded Assistant handles supported and unsupported queries safely
+    a_ok = client.post(
+        "/dashboard/assistant",
+        headers=h_owner,
+        json={"question": "Which branch had the highest invoiced sales?"},
+    )
+    assert a_ok.status_code == 200
+    assert a_ok.json()["supported"] is True
+
+    a_unsup = client.post(
+        "/dashboard/assistant",
+        headers=h_owner,
+        json={"question": "What is the weather in Gujrat tomorrow?"},
+    )
+    assert a_unsup.status_code == 200
+    assert a_unsup.json()["supported"] is False
+
+    # CSV export returns valid text/csv response
+    csv_res = client.get("/dashboard/export-summary?period=all", headers=h_owner)
+    assert csv_res.status_code == 200
+    assert "text/csv" in csv_res.headers["content-type"]
+    assert "Branch Gujrat" in csv_res.text
+    assert "Branch Lahore" in csv_res.text
+
+    # Service category filter + forecast date range + backup snapshot (Owner only!)
+    cat_res = client.get("/dashboard/owner-analytics?period=monthly&service_category=maintenance", headers=h_owner)
+    assert cat_res.status_code == 200
+    assert cat_res.json()["service_category"] == "maintenance"
+    assert cat_res.json()["sales_forecast"]["forecast_start_date"] is not None
+
+    rank_res = client.post(
+        "/dashboard/assistant",
+        headers=h_owner,
+        json={"question": "Rank branches by provisional operational balance"},
+    )
+    assert rank_res.status_code == 200
+    assert rank_res.json()["supported"] is True
+    assert rank_res.json()["intent"] == "branch_ranking_balance"
+
+    # Backup snapshot is Owner-only (Manager & Customer denied 403)
+    assert client.get("/dashboard/backup-snapshot", headers=h_mgr2).status_code == 403
+    assert client.get("/dashboard/backup-snapshot", headers=h_cust1).status_code == 403
+    bak_res = client.get("/dashboard/backup-snapshot", headers=h_owner)
+    assert bak_res.status_code == 200
+    assert bak_res.json()["counts"]["branches"] == 2
+
+
+def test_module2_and_module4_queue_receipts_adjustments_and_feedback():
+    ids = _seed_two_branches()
+    h_mgr1 = _login("mgr1@test.com")
+    h_mgr2 = _login("mgr2@test.com")
+    h_cust1 = _login("cust1@test.com")
+    h_cust2 = _login("cust2@test.com")
+
+    # 1. Manager Queue access & isolation
+    q1 = client.get("/dashboard/manager-queue", headers=h_mgr1)
+    assert q1.status_code == 200
+    assert "summary" in q1.json()
+    assert client.get(f"/dashboard/manager-queue?workshop_id={ids['b1']}", headers=h_mgr2).status_code == 403
+    assert client.get("/dashboard/manager-queue", headers=h_cust1).status_code == 403
+
+    # 2. Procurement supplier receipt upload validation & private retrieval
+    sup = client.post(
+        "/procurement/suppliers",
+        headers=h_mgr1,
+        json={"workshop_id": ids["b1"], "name": "Test Auto Spares"},
+    ).json()
+    item = client.post(
+        "/inventory",
+        headers=h_mgr1,
+        json={"workshop_id": ids["b1"], "name": "Brake Disc", "quantity_on_hand": 5},
+    ).json()
+    po = client.post(
+        "/procurement/orders",
+        headers=h_mgr1,
+        json={
+            "workshop_id": ids["b1"],
+            "supplier_id": sup["id"],
+            "items": [{"item_id": item["id"], "quantity_ordered": 2, "unit_price": 3000}],
+        },
+    ).json()
+
+    # Reject invalid MIME type
+    bad_up = client.post(
+        f"/procurement/orders/{po['id']}/receipt-upload",
+        headers=h_mgr1,
+        files={"file": ("malware.exe", b"MZ...", "application/octet-stream")},
+    )
+    assert bad_up.status_code == 400
+
+    # Accept valid PNG receipt and verify cross-branch manager cannot read it
+    ok_up = client.post(
+        f"/procurement/orders/{po['id']}/receipt-upload",
+        headers=h_mgr1,
+        files={"file": ("receipt.png", b"\x89PNG\r\n\x1a\nfake", "image/png")},
+    )
+    assert ok_up.status_code == 200
+    assert ok_up.json()["receipt_filename"] is not None
+    assert client.get(f"/procurement/orders/{po['id']}/receipt-file", headers=h_mgr1).status_code == 200
+    assert client.get(f"/procurement/orders/{po['id']}/receipt-file", headers=h_mgr2).status_code == 403
+
+    # 3. Job -> Invoice Finalize -> Traceable Adjustment + Customer Feedback/Dispute
+    v = client.post(
+        "/vehicles",
+        headers=h_cust1,
+        json={"registration_number": "MOD-204", "make": "Suzuki", "model": "Alto", "year": 2023},
+    ).json()
+    job = client.post(
+        "/jobs",
+        headers=h_mgr1,
+        json={
+            "vehicle_id": v["id"],
+            "workshop_id": ids["b1"],
+            "symptoms": "Oil service",
+            "tasks": [{"description": "Oil Change", "estimated_cost": 3000}],
+        },
+    ).json()
+    inv = client.post("/invoices/generate", headers=h_mgr1, json={"job_id": job["id"]}).json()
+    fin = client.post(f"/invoices/{inv['id']}/finalize", headers=h_mgr1, json={}).json()
+    assert fin["status"] == "finalized"
+
+    adj = client.post(
+        f"/invoices/{inv['id']}/adjust",
+        headers=h_mgr1,
+        json={"adjustment_type": "credit_note", "amount": 500, "reason": "Goodwill discount"},
+    )
+    assert adj.status_code == 200
+    assert adj.json()["status"] == "adjusted"
+    assert len(adj.json()["adjustments"]) == 1
+
+    # Customer 2 cannot review Customer 1's job
+    assert (
+        client.post(
+            f"/jobs/{job['id']}/feedback",
+            headers=h_cust2,
+            json={"rating": 1, "has_dispute": False},
+        ).status_code
+        == 403
+    )
+
+    # Customer 1 submits rating + dispute, Manager 1 resolves it
+    fb = client.post(
+        f"/jobs/{job['id']}/feedback",
+        headers=h_cust1,
+        json={"rating": 4, "comment": "Good service", "has_dispute": True, "disputed_item": "Oil brand check"},
+    )
+    assert fb.status_code == 201
+    fb_id = fb.json()["id"]
+    assert fb.json()["dispute_status"] == "pending_review"
+
+    rev = client.patch(
+        f"/jobs/feedback/{fb_id}/review",
+        headers=h_mgr1,
+        json={"dispute_status": "resolved", "manager_resolution_note": "Verified oil batch with customer."},
+    )
+    assert rev.status_code == 200
+    assert rev.json()["dispute_status"] == "resolved"

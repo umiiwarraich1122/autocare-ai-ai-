@@ -65,6 +65,8 @@ class ProcurementOrder(Base):
     )
 
     invoice_reference = Column(String(100), nullable=True)
+    receipt_filename = Column(String(255), nullable=True)
+    receipt_content_type = Column(String(100), nullable=True)
     total_amount = Column(Numeric(14, 2), default=0)
     notes = Column(Text, nullable=True)
 

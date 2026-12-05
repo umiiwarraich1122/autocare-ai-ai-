@@ -30,6 +30,24 @@ class InvoiceFinalizeRequest(BaseModel):
     notes: Optional[str] = None
 
 
+class InvoiceAdjustmentCreate(BaseModel):
+    adjustment_type: str = Field(default="credit_note", pattern="^(credit_note|surcharge)$")
+    amount: Decimal = Field(gt=0)
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class InvoiceAdjustmentResponse(BaseModel):
+    id: int
+    invoice_id: int
+    adjustment_type: str
+    amount: Decimal
+    reason: str
+    created_by: int
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class InvoiceLineResponse(BaseModel):
     id: int
     invoice_id: int
@@ -62,5 +80,6 @@ class InvoiceResponse(BaseModel):
     finalized_at: Optional[datetime] = None
     created_at: datetime
     lines: List[InvoiceLineResponse] = []
+    adjustments: List[InvoiceAdjustmentResponse] = []
 
     model_config = ConfigDict(from_attributes=True)

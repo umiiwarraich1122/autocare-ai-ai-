@@ -1,0 +1,1070 @@
+/* =====================================================
+   AUTOCARE AI
+   PREMIUM APPOINTMENTS DASHBOARD
+===================================================== */
+
+.appointments-page {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-bottom: 30px;
+  color: #0f172a;
+  box-sizing: border-box;
+}
+
+.appointments-page *,
+.appointments-page *::before,
+.appointments-page *::after {
+  box-sizing: border-box;
+}
+
+/* =====================================================
+   MAIN CARD
+===================================================== */
+
+.ap-card {
+  width: 100%;
+  min-width: 0;
+  background: #ffffff;
+  border: 1px solid #e7ecf3;
+  border-radius: 17px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.025);
+  overflow: hidden;
+}
+
+.ap-card-header {
+  width: 100%;
+  min-width: 0;
+  padding: 23px 25px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  border-bottom: 1px solid #edf1f6;
+}
+
+/* =====================================================
+   SECTION HEADINGS
+===================================================== */
+
+.ap-heading-content {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.ap-heading-icon {
+  width: 46px;
+  height: 46px;
+  min-width: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+}
+
+.ap-icon-blue {
+  color: #2563eb;
+  background: #eff6ff;
+}
+
+.ap-icon-purple {
+  color: #7c3aed;
+  background: #f5f3ff;
+}
+
+.ap-heading-content h2 {
+  margin: 0;
+  color: #111827;
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1.4;
+  letter-spacing: -0.45px;
+}
+
+.ap-heading-content p {
+  margin: 5px 0 0;
+  color: #8490a3;
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 1.5;
+}
+
+.ap-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ap-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 23px;
+  padding: 3px 9px;
+  color: #2563eb;
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* =====================================================
+   HEADER ACTION BUTTONS
+===================================================== */
+
+.ap-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.ap-btn {
+  min-height: 40px;
+  padding: 0 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.ap-btn-primary {
+  color: #ffffff;
+  background: #2563eb;
+  border: 1px solid #2563eb;
+  box-shadow: 0 3px 7px rgba(37, 99, 235, 0.13);
+}
+
+.ap-btn-primary:hover {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  box-shadow: 0 5px 12px rgba(37, 99, 235, 0.18);
+  transform: translateY(-1px);
+}
+
+.ap-btn-secondary {
+  color: #334155;
+  background: #ffffff;
+  border: 1px solid #dce3ed;
+}
+
+.ap-btn-secondary:hover {
+  color: #2563eb;
+  background: #f8fbff;
+  border-color: #bfdbfe;
+}
+
+.ap-btn-light {
+  color: #475569;
+  background: #ffffff;
+  border: 1px solid #dce3ed;
+}
+
+.ap-btn-light:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+/* =====================================================
+   VEHICLE REGISTRY SECTION
+===================================================== */
+
+.ap-vehicle-section {
+  padding: 23px 25px 25px;
+}
+
+.ap-subsection-heading {
+  margin-bottom: 17px;
+}
+
+.ap-subsection-heading h3 {
+  margin: 0;
+  color: #263449;
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: -0.2px;
+}
+
+.ap-subsection-heading p {
+  margin: 4px 0 0;
+  color: #94a0b1;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* =====================================================
+   VEHICLE GRID
+===================================================== */
+
+.ap-vehicle-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.ap-vehicle-card {
+  min-width: 0;
+  min-height: 94px;
+  padding: 15px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  position: relative;
+  background: #fbfcfe;
+  border: 1px solid #e7ecf3;
+  border-radius: 12px;
+  transition: all 0.2s ease;
+}
+
+.ap-vehicle-card:hover {
+  background: #f7faff;
+  border-color: #bfdbfe;
+  box-shadow: 0 5px 14px rgba(37, 99, 235, 0.06);
+  transform: translateY(-2px);
+}
+
+.ap-vehicle-icon {
+  width: 43px;
+  height: 43px;
+  min-width: 43px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #2563eb;
+  background: #eff6ff;
+  border-radius: 11px;
+}
+
+.ap-vehicle-details {
+  min-width: 0;
+  flex: 1;
+}
+
+.ap-vehicle-details h4 {
+  margin: 0;
+  overflow: hidden;
+  color: #172337;
+  font-size: 12px;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-vehicle-details p {
+  margin: 5px 0 3px;
+  overflow: hidden;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap-vehicle-details span {
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.ap-vehicle-arrow {
+  flex-shrink: 0;
+  color: #b6c0ce;
+}
+
+/* =====================================================
+   EMPTY VEHICLE STATE
+===================================================== */
+
+.ap-empty-state {
+  min-height: 170px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 25px;
+  text-align: center;
+  background: #fafcff;
+  border: 1px dashed #dce4ef;
+  border-radius: 12px;
+}
+
+.ap-empty-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #2563eb;
+  background: #eff6ff;
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+
+.ap-empty-state h4 {
+  margin: 0;
+  color: #263449;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.ap-empty-state p {
+  margin: 5px 0 12px;
+  color: #94a0b1;
+  font-size: 11px;
+}
+
+.ap-text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  color: #2563eb;
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* =====================================================
+   FORMS
+===================================================== */
+
+.ap-form-container {
+  margin: 22px 25px 0;
+  padding: 21px;
+  background: #f8fbff;
+  border: 1px solid #dfe9f7;
+  border-radius: 13px;
+  animation: apFormIn 0.25s ease;
+}
+
+.ap-booking-form {
+  background: #f7faff;
+  border-color: #dbeafe;
+}
+
+@keyframes apFormIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ap-form-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 19px;
+}
+
+.ap-form-heading h3 {
+  margin: 0;
+  color: #1e293b;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.ap-form-heading p {
+  margin: 5px 0 0;
+  color: #8b98aa;
+  font-size: 11px;
+}
+
+.ap-close-btn {
+  width: 31px;
+  height: 31px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #64748b;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.ap-close-btn:hover {
+  color: #dc2626;
+  border-color: #fecaca;
+  background: #fff7f7;
+}
+
+.ap-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ap-field {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ap-field label {
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ap-field input,
+.ap-field select {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  color: #263449;
+  background: #ffffff;
+  border: 1px solid #dce4ed;
+  border-radius: 8px;
+  outline: none;
+  font-family: inherit;
+  font-size: 11px;
+  transition: all 0.2s ease;
+}
+
+.ap-field input::placeholder {
+  color: #a3adbb;
+}
+
+.ap-field input:focus,
+.ap-field select:focus {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.09);
+}
+
+.ap-field-full {
+  grid-column: span 4;
+}
+
+.ap-form-actions {
+  grid-column: span 4;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 3px;
+}
+
+/* =====================================================
+   APPOINTMENTS QUEUE
+===================================================== */
+
+.ap-queue-card {
+  min-width: 0;
+}
+
+.ap-queue-header {
+  padding-top: 21px;
+  padding-bottom: 21px;
+}
+
+.ap-queue-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  color: #64748b;
+  background: #f8fafc;
+  border: 1px solid #e8edf3;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+/* =====================================================
+   TABLE
+===================================================== */
+
+.ap-table-container {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.ap-table {
+  width: 100%;
+  min-width: 1050px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.ap-table thead {
+  background: #f8fafc;
+}
+
+.ap-table th {
+  padding: 15px 17px;
+  color: #7b8798;
+  border-bottom: 1px solid #edf1f6;
+  font-size: 9px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.65px;
+  white-space: nowrap;
+}
+
+.ap-table td {
+  padding: 16px 17px;
+  color: #475569;
+  border-bottom: 1px solid #f0f2f6;
+  vertical-align: middle;
+  font-size: 11px;
+}
+
+.ap-table tbody tr {
+  transition: background 0.18s ease;
+}
+
+.ap-table tbody tr:hover {
+  background: #f9fbff;
+}
+
+.ap-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* =====================================================
+   CUSTOMER CELL
+===================================================== */
+
+.ap-customer-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 160px;
+}
+
+.ap-customer-avatar {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #2563eb;
+  background: #eff6ff;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ap-customer-cell strong {
+  display: block;
+  color: #263449;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.ap-customer-cell span {
+  display: block;
+  margin-top: 4px;
+  color: #94a0b1;
+  font-size: 10px;
+}
+
+.ap-appointment-id {
+  color: #2563eb;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ap-branch-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.ap-branch-cell svg {
+  color: #94a3b8;
+}
+
+.ap-date-cell {
+  color: #475569;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.ap-service-cell {
+  max-width: 190px;
+  color: #64748b;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* =====================================================
+   STATUS BADGES
+===================================================== */
+
+.ap-status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 750;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.ap-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.ap-status-confirmed {
+  color: #047857;
+  background: #ecfdf5;
+}
+
+.ap-status-confirmed .ap-status-dot {
+  background: #10b981;
+}
+
+.ap-status-requested {
+  color: #b45309;
+  background: #fffbeb;
+}
+
+.ap-status-requested .ap-status-dot {
+  background: #f59e0b;
+}
+
+.ap-status-rejected {
+  color: #be123c;
+  background: #fff1f2;
+}
+
+.ap-status-rejected .ap-status-dot {
+  background: #f43f5e;
+}
+
+.ap-status-cancelled {
+  color: #64748b;
+  background: #f1f5f9;
+}
+
+.ap-status-cancelled .ap-status-dot {
+  background: #94a3b8;
+}
+
+.ap-status-default {
+  color: #475569;
+  background: #f1f5f9;
+}
+
+.ap-status-default .ap-status-dot {
+  background: #64748b;
+}
+
+/* =====================================================
+   ACTION BUTTONS
+===================================================== */
+
+.ap-action-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 125px;
+}
+
+.ap-action-buttons button {
+  min-height: 29px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.ap-action-confirm {
+  color: #ffffff;
+  background: #059669;
+  border: 1px solid #059669;
+}
+
+.ap-action-confirm:hover {
+  background: #047857;
+}
+
+.ap-action-reject {
+  color: #e11d48;
+  background: #fff1f2;
+  border: 1px solid #ffe4e6;
+}
+
+.ap-action-reject:hover {
+  background: #ffe4e6;
+}
+
+.ap-action-checkin {
+  color: #ffffff;
+  background: #2563eb;
+  border: 1px solid #2563eb;
+}
+
+.ap-action-checkin:hover {
+  background: #1d4ed8;
+}
+
+.ap-action-cancel {
+  color: #64748b;
+  background: #ffffff;
+  border: 1px solid #dce3ed;
+}
+
+.ap-action-cancel:hover {
+  color: #e11d48;
+  border-color: #fecdd3;
+  background: #fff1f2;
+}
+
+/* =====================================================
+   EMPTY TABLE STATE
+===================================================== */
+
+.ap-table-empty {
+  padding: 40px 20px !important;
+  color: #94a3b8 !important;
+  text-align: center;
+}
+
+.ap-table-empty-state {
+  min-height: 210px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 25px;
+  text-align: center;
+}
+
+.ap-table-empty-state .ap-empty-icon {
+  margin-bottom: 12px;
+}
+
+.ap-table-empty-state h4 {
+  margin: 0;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.ap-table-empty-state p {
+  margin: 6px 0 0;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+/* =====================================================
+   TABLE FOOTER
+===================================================== */
+
+.ap-table-footer {
+  min-height: 42px;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #ffffff;
+  border-top: 1px solid #edf1f6;
+}
+
+.ap-table-footer span {
+  color: #94a0b1;
+  font-size: 10px;
+  font-weight: 550;
+}
+
+/* =====================================================
+   SUCCESS / ERROR MESSAGE
+===================================================== */
+
+.ap-message {
+  width: 100%;
+  min-height: 45px;
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid;
+  border-radius: 10px;
+  animation: apFormIn 0.2s ease;
+}
+
+.ap-message p {
+  flex: 1;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.ap-message button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.ap-message-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ap-message-success {
+  color: #047857;
+  background: #ecfdf5;
+  border-color: #bbf7d0;
+}
+
+.ap-message-success .ap-message-indicator {
+  background: #10b981;
+}
+
+.ap-message-error {
+  color: #be123c;
+  background: #fff1f2;
+  border-color: #fecdd3;
+}
+
+.ap-message-error .ap-message-indicator {
+  background: #f43f5e;
+}
+
+/* =====================================================
+   BUTTON INTERACTIONS
+===================================================== */
+
+.appointments-page button:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.18);
+  outline-offset: 2px;
+}
+
+.appointments-page button:active {
+  transform: scale(0.98);
+}
+
+/* =====================================================
+   TABLE SCROLLBAR
+===================================================== */
+
+.ap-table-container {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 #f8fafc;
+}
+
+.ap-table-container::-webkit-scrollbar {
+  height: 6px;
+}
+
+.ap-table-container::-webkit-scrollbar-track {
+  background: #f8fafc;
+}
+
+.ap-table-container::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 10px;
+}
+
+/* =====================================================
+   RESPONSIVE - TABLET
+===================================================== */
+
+@media (max-width: 1100px) {
+  .ap-vehicle-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ap-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ap-field-full,
+  .ap-form-actions {
+    grid-column: span 2;
+  }
+
+  .ap-card-header {
+    align-items: flex-start;
+  }
+}
+
+/* =====================================================
+   RESPONSIVE - MOBILE
+===================================================== */
+
+@media (max-width: 768px) {
+  .appointments-page {
+    gap: 17px;
+    padding-bottom: 18px;
+  }
+
+  .ap-card {
+    border-radius: 13px;
+  }
+
+  .ap-card-header {
+    padding: 18px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 17px;
+  }
+
+  .ap-heading-content {
+    align-items: flex-start;
+  }
+
+  .ap-heading-icon {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+  }
+
+  .ap-heading-content h2 {
+    font-size: 15px;
+  }
+
+  .ap-header-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .ap-header-actions .ap-btn {
+    flex: 1;
+  }
+
+  .ap-vehicle-section {
+    padding: 18px;
+  }
+
+  .ap-vehicle-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .ap-vehicle-card {
+    padding: 12px;
+    gap: 9px;
+  }
+
+  .ap-vehicle-icon {
+    width: 37px;
+    height: 37px;
+    min-width: 37px;
+  }
+
+  .ap-form-container {
+    margin: 17px 18px 0;
+    padding: 16px;
+  }
+
+  .ap-queue-summary {
+    align-self: flex-start;
+  }
+
+  .ap-table-footer {
+    padding: 11px 15px;
+  }
+}
+
+/* =====================================================
+   RESPONSIVE - SMALL MOBILE
+===================================================== */
+
+@media (max-width: 520px) {
+  .ap-header-actions {
+    flex-direction: column;
+  }
+
+  .ap-header-actions .ap-btn {
+    width: 100%;
+  }
+
+  .ap-vehicle-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ap-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ap-field-full,
+  .ap-form-actions {
+    grid-column: span 1;
+  }
+
+  .ap-form-actions {
+    flex-wrap: wrap;
+  }
+
+  .ap-form-actions .ap-btn {
+    flex: 1;
+  }
+
+  .ap-title-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .ap-queue-summary {
+    white-space: normal;
+  }
+}
+
+/* =====================================================
+   ACCESSIBILITY
+===================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .appointments-page *,
+  .appointments-page *::before,
+  .appointments-page *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

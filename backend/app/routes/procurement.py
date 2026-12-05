@@ -1,7 +1,11 @@
 from datetime import date
 from decimal import Decimal
+import os
+from pathlib import Path
+import uuid
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.database.connection import get_db
@@ -31,6 +35,15 @@ from app.core.audit import log_audit_event
 
 router = APIRouter(prefix="/procurement", tags=["Procurement & Suppliers"])
 
+PRIVATE_RECEIPTS_DIR = Path(__file__).resolve().parents[2] / "private_storage" / "receipts"
+ALLOWED_RECEIPT_TYPES = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "application/pdf": ".pdf",
+}
+MAX_RECEIPT_BYTES = 5 * 1024 * 1024  # 5 MB
+
 
 def _serialize_order(order: ProcurementOrder, db: Session) -> ProcurementOrderResponse:
     supplier = db.query(Supplier).filter(Supplier.id == order.supplier_id).first()
@@ -55,6 +68,7 @@ def _serialize_order(order: ProcurementOrder, db: Session) -> ProcurementOrderRe
         supplier_name=supplier.name if supplier else None,
         status=order.status.value,
         invoice_reference=order.invoice_reference,
+        receipt_filename=order.receipt_filename,
         total_amount=order.total_amount,
         notes=order.notes,
         created_by=order.created_by,
@@ -155,7 +169,6 @@ def create_procurement_order(
     if not supplier:
         raise HTTPException(status_code=404, detail="Supplier not found in this branch.")
 
-    # Scoped invoice reference uniqueness check
     if data.invoice_reference:
         dup = (
             db.query(ProcurementOrder)
@@ -298,6 +311,76 @@ def receive_procurement_order(
     db.commit()
     db.refresh(order)
     return _serialize_order(order, db)
+
+
+@router.post("/orders/{order_id}/receipt-upload", response_model=ProcurementOrderResponse)
+async def upload_supplier_receipt(
+    order_id: int,
+    file: UploadFile = File(...),
+    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    db: Session = Depends(get_db),
+):
+    order = db.query(ProcurementOrder).filter(ProcurementOrder.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Procurement order not found.")
+    verify_workshop_access(db, current_user, order.workshop_id)
+
+    content_type = (file.content_type or "").lower()
+    if content_type not in ALLOWED_RECEIPT_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported supplier receipt file type. Allowed: JPEG, PNG, WEBP, or PDF.",
+        )
+
+    raw = await file.read()
+    if len(raw) == 0 or len(raw) > MAX_RECEIPT_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Supplier receipt file must be between 1 byte and 5 MB.",
+        )
+
+    PRIVATE_RECEIPTS_DIR.mkdir(parents=True, exist_ok=True)
+    ext = ALLOWED_RECEIPT_TYPES[content_type]
+    safe_name = f"po_{order.id}_b{order.workshop_id}_{uuid.uuid4().hex[:8]}{ext}"
+    dest = PRIVATE_RECEIPTS_DIR / safe_name
+    dest.write_bytes(raw)
+
+    order.receipt_filename = safe_name
+    order.receipt_content_type = content_type
+
+    log_audit_event(
+        db,
+        user_id=current_user.id,
+        action="PROCUREMENT_RECEIPT_UPLOADED",
+        entity_type="procurement_order",
+        entity_id=order.id,
+        new_values={"filename": safe_name, "bytes": len(raw)},
+    )
+    db.commit()
+    db.refresh(order)
+    return _serialize_order(order, db)
+
+
+@router.get("/orders/{order_id}/receipt-file")
+def download_supplier_receipt(
+    order_id: int,
+    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    db: Session = Depends(get_db),
+):
+    order = db.query(ProcurementOrder).filter(ProcurementOrder.id == order_id).first()
+    if not order or not order.receipt_filename:
+        raise HTTPException(status_code=404, detail="Supplier receipt file not found.")
+    verify_workshop_access(db, current_user, order.workshop_id)
+
+    file_path = PRIVATE_RECEIPTS_DIR / os.path.basename(order.receipt_filename)
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Stored receipt file missing on disk.")
+
+    return FileResponse(
+        path=str(file_path),
+        media_type=order.receipt_content_type or "application/octet-stream",
+        filename=order.receipt_filename,
+    )
 
 
 @router.post("/orders/{order_id}/cancel", response_model=ProcurementOrderResponse)

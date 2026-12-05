@@ -11,12 +11,14 @@ from app.models.vehicle import Vehicle
 from app.models.workshop import Workshop
 from app.models.service_job import ServiceJob, JobStatus, TaskStatus
 from app.models.inventory import InventoryItem, StockMovement, MovementType
-from app.models.invoice import Invoice, InvoiceLine, InvoiceStatus, InvoiceLineType
+from app.models.invoice import Invoice, InvoiceLine, InvoiceAdjustment, InvoiceStatus, InvoiceLineType
 from app.models.notification import NotificationType
 from app.schemas.invoice import (
     InvoiceGenerateRequest,
     InvoiceUpdateDraft,
     InvoiceFinalizeRequest,
+    InvoiceAdjustmentCreate,
+    InvoiceAdjustmentResponse,
     InvoiceResponse,
     InvoiceLineResponse,
 )
@@ -69,6 +71,18 @@ def _serialize_invoice(inv: Invoice, db: Session) -> InvoiceResponse:
                 total_price=l.total_price,
             )
             for l in inv.lines
+        ],
+        adjustments=[
+            InvoiceAdjustmentResponse(
+                id=a.id,
+                invoice_id=a.invoice_id,
+                adjustment_type=a.adjustment_type,
+                amount=a.amount,
+                reason=a.reason,
+                created_by=a.created_by,
+                created_at=a.created_at,
+            )
+            for a in inv.adjustments
         ],
     )
 
@@ -240,6 +254,56 @@ def generate_invoice_draft(
     return _serialize_invoice(inv, db)
 
 
+@router.post("/{invoice_id}/adjust", response_model=InvoiceResponse)
+def add_invoice_adjustment(
+    invoice_id: int,
+    data: InvoiceAdjustmentCreate,
+    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    db: Session = Depends(get_db),
+):
+    """
+    Create a traceable credit note or surcharge adjustment linked to a finalized invoice
+    without silently overwriting the issued document (Proposal Sec 6.2 & 6.7).
+    """
+    inv = db.query(Invoice).filter(Invoice.id == invoice_id).first()
+    if not inv:
+        raise HTTPException(status_code=404, detail="Invoice not found.")
+    verify_workshop_access(db, current_user, inv.workshop_id)
+
+    if inv.status not in (InvoiceStatus.FINALIZED, InvoiceStatus.ADJUSTED):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Adjustments can only be linked to finalized invoices. Edit draft directly instead.",
+        )
+
+    adj = InvoiceAdjustment(
+        invoice_id=inv.id,
+        workshop_id=inv.workshop_id,
+        adjustment_type=data.adjustment_type,
+        amount=data.amount,
+        reason=data.reason.strip(),
+        created_by=current_user.id,
+    )
+    db.add(adj)
+    inv.status = InvoiceStatus.ADJUSTED
+
+    log_audit_event(
+        db,
+        user_id=current_user.id,
+        action="INVOICE_ADJUSTMENT_CREATED",
+        entity_type="invoice",
+        entity_id=inv.id,
+        new_values={
+            "adjustment_type": data.adjustment_type,
+            "amount": str(data.amount),
+            "reason": data.reason.strip(),
+        },
+    )
+    db.commit()
+    db.refresh(inv)
+    return _serialize_invoice(inv, db)
+
+
 @router.patch("/{invoice_id}", response_model=InvoiceResponse)
 def update_invoice_draft(
     invoice_id: int,
@@ -266,6 +330,56 @@ def update_invoice_draft(
         inv.notes = data.notes
 
     _recalculate_totals(inv)
+    db.commit()
+    db.refresh(inv)
+    return _serialize_invoice(inv, db)
+
+
+@router.post("/{invoice_id}/adjust", response_model=InvoiceResponse)
+def add_invoice_adjustment(
+    invoice_id: int,
+    data: InvoiceAdjustmentCreate,
+    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    db: Session = Depends(get_db),
+):
+    """
+    Create a traceable credit note or surcharge adjustment linked to a finalized invoice
+    without silently overwriting the issued document (Proposal Sec 6.2 & 6.7).
+    """
+    inv = db.query(Invoice).filter(Invoice.id == invoice_id).first()
+    if not inv:
+        raise HTTPException(status_code=404, detail="Invoice not found.")
+    verify_workshop_access(db, current_user, inv.workshop_id)
+
+    if inv.status not in (InvoiceStatus.FINALIZED, InvoiceStatus.ADJUSTED):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Adjustments can only be linked to finalized invoices. Edit draft directly instead.",
+        )
+
+    adj = InvoiceAdjustment(
+        invoice_id=inv.id,
+        workshop_id=inv.workshop_id,
+        adjustment_type=data.adjustment_type,
+        amount=data.amount,
+        reason=data.reason.strip(),
+        created_by=current_user.id,
+    )
+    db.add(adj)
+    inv.status = InvoiceStatus.ADJUSTED
+
+    log_audit_event(
+        db,
+        user_id=current_user.id,
+        action="INVOICE_ADJUSTMENT_CREATED",
+        entity_type="invoice",
+        entity_id=inv.id,
+        new_values={
+            "adjustment_type": data.adjustment_type,
+            "amount": str(data.amount),
+            "reason": data.reason.strip(),
+        },
+    )
     db.commit()
     db.refresh(inv)
     return _serialize_invoice(inv, db)
@@ -324,6 +438,56 @@ def finalize_invoice(
         entity_type="invoice",
         entity_id=inv.id,
         new_values={"invoice_number": inv.invoice_number, "total": str(inv.total_amount)},
+    )
+    db.commit()
+    db.refresh(inv)
+    return _serialize_invoice(inv, db)
+
+
+@router.post("/{invoice_id}/adjust", response_model=InvoiceResponse)
+def add_invoice_adjustment(
+    invoice_id: int,
+    data: InvoiceAdjustmentCreate,
+    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    db: Session = Depends(get_db),
+):
+    """
+    Create a traceable credit note or surcharge adjustment linked to a finalized invoice
+    without silently overwriting the issued document (Proposal Sec 6.2 & 6.7).
+    """
+    inv = db.query(Invoice).filter(Invoice.id == invoice_id).first()
+    if not inv:
+        raise HTTPException(status_code=404, detail="Invoice not found.")
+    verify_workshop_access(db, current_user, inv.workshop_id)
+
+    if inv.status not in (InvoiceStatus.FINALIZED, InvoiceStatus.ADJUSTED):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Adjustments can only be linked to finalized invoices. Edit draft directly instead.",
+        )
+
+    adj = InvoiceAdjustment(
+        invoice_id=inv.id,
+        workshop_id=inv.workshop_id,
+        adjustment_type=data.adjustment_type,
+        amount=data.amount,
+        reason=data.reason.strip(),
+        created_by=current_user.id,
+    )
+    db.add(adj)
+    inv.status = InvoiceStatus.ADJUSTED
+
+    log_audit_event(
+        db,
+        user_id=current_user.id,
+        action="INVOICE_ADJUSTMENT_CREATED",
+        entity_type="invoice",
+        entity_id=inv.id,
+        new_values={
+            "adjustment_type": data.adjustment_type,
+            "amount": str(data.amount),
+            "reason": data.reason.strip(),
+        },
     )
     db.commit()
     db.refresh(inv)

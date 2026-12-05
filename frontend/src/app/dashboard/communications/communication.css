@@ -1,0 +1,523 @@
+/* =====================================================
+   AUTOCARE AI
+   COMMUNICATIONS & AUDIT LOGS
+   Premium Professional SaaS Design
+===================================================== */
+
+.communication-page {
+  width: 100%;
+  min-width: 0;
+  padding-bottom: 28px;
+  color: #172033;
+}
+
+/* =====================================================
+   GLOBAL CARD DESIGN
+===================================================== */
+
+.communication-page .rounded-2xl.border {
+  border: 1px solid #e7ebf2;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow:
+    0 2px 5px rgba(15, 23, 42, 0.025),
+    0 12px 35px rgba(15, 23, 42, 0.035);
+  transition:
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.communication-page .rounded-2xl.border:hover {
+  border-color: #dce4f0;
+  box-shadow:
+    0 4px 10px rgba(15, 23, 42, 0.035),
+    0 16px 38px rgba(15, 23, 42, 0.045);
+}
+
+/* =====================================================
+   WHATSAPP CONFIGURATION CARD
+===================================================== */
+
+.communication-page form.rounded-2xl {
+  padding: 27px;
+  background: linear-gradient(
+    120deg,
+    #ffffff 0%,
+    #fbfdff 100%
+  );
+}
+
+/* Configuration heading */
+
+.communication-page form h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #172033;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.35px;
+  line-height: 1.5;
+}
+
+.communication-page form h3 svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  padding: 7px;
+  box-sizing: content-box;
+  color: #059669;
+  background: #ecfdf5;
+  border-radius: 10px;
+}
+
+/* Description */
+
+.communication-page form .text-xs.text-slate-500 {
+  margin-top: 6px;
+  color: #8490a3;
+  font-size: 11px;
+  line-height: 1.8;
+  max-width: 650px;
+}
+
+/* =====================================================
+   SAVE CONFIGURATION BUTTON
+===================================================== */
+
+.communication-page form button[type="submit"] {
+  min-height: 39px;
+  padding: 10px 17px;
+  border: 1px solid #2563eb;
+  border-radius: 10px;
+  background: linear-gradient(
+    135deg,
+    #2563eb,
+    #1d4ed8
+  );
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.17);
+  transition: all 0.2s ease;
+}
+
+.communication-page form button[type="submit"]:hover {
+  background: linear-gradient(
+    135deg,
+    #1d4ed8,
+    #1e40af
+  );
+  box-shadow: 0 6px 15px rgba(37, 99, 235, 0.24);
+  transform: translateY(-1px);
+}
+
+.communication-page form button[type="submit"]:active {
+  transform: scale(0.98);
+}
+
+/* =====================================================
+   CONFIGURATION INPUTS
+===================================================== */
+
+.communication-page form .mt-5.grid {
+  margin-top: 26px;
+  gap: 18px;
+}
+
+.communication-page form label {
+  color: #475569;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.communication-page form .mt-5.grid label {
+  display: block;
+  margin-bottom: 8px;
+  letter-spacing: 0.1px;
+}
+
+.communication-page form input:not([type="checkbox"]) {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 13px;
+  border: 1px solid #e1e7f0;
+  border-radius: 10px;
+  outline: none;
+  background: #f8faff;
+  color: #172033;
+  font-size: 11px;
+  font-weight: 550;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+
+.communication-page form input:not([type="checkbox"])::placeholder {
+  color: #a3adbc;
+  font-weight: 450;
+}
+
+.communication-page form input:not([type="checkbox"]):hover {
+  border-color: #cbd5e1;
+  background: #ffffff;
+}
+
+.communication-page form input:not([type="checkbox"]):focus {
+  border-color: #60a5fa;
+  background: #ffffff;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+}
+
+/* =====================================================
+   CONFIGURATION CHECKBOXES
+===================================================== */
+
+.communication-page form .mt-4.flex {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #edf0f5;
+  gap: 25px;
+}
+
+.communication-page form .mt-4 label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.communication-page form .mt-4 label:hover {
+  color: #2563eb;
+}
+
+.communication-page form input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+/* =====================================================
+   TABLE CARDS
+===================================================== */
+
+.communication-page .overflow-hidden.rounded-2xl {
+  overflow: hidden;
+  background: #ffffff;
+}
+
+/* Table section headings */
+
+.communication-page .border-b.border-slate-100.p-5 {
+  padding: 21px 25px;
+  background: linear-gradient(
+    110deg,
+    #ffffff,
+    #f9fbff
+  );
+  border-bottom: 1px solid #edf0f5;
+}
+
+.communication-page .border-b.border-slate-100.p-5 h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #172033;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+}
+
+.communication-page .border-b.border-slate-100.p-5 h3 svg {
+  flex-shrink: 0;
+}
+
+/* =====================================================
+   TABLE WRAPPER
+===================================================== */
+
+.communication-page .overflow-x-auto {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.communication-page .overflow-x-auto::-webkit-scrollbar {
+  height: 6px;
+}
+
+.communication-page .overflow-x-auto::-webkit-scrollbar-track {
+  background: #f8fafc;
+}
+
+.communication-page .overflow-x-auto::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 20px;
+}
+
+/* =====================================================
+   TABLE HEADINGS
+===================================================== */
+
+.communication-page table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.communication-page table thead {
+  background: #f8faff;
+}
+
+.communication-page table thead th {
+  padding: 15px 19px;
+  color: #8792a5;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  border-bottom: 1px solid #edf0f5;
+}
+
+/* =====================================================
+   TABLE BODY
+===================================================== */
+
+.communication-page table tbody tr {
+  background: #ffffff;
+  transition: background 0.2s ease;
+}
+
+.communication-page table tbody tr:hover {
+  background: #f8faff;
+}
+
+.communication-page table tbody td {
+  padding: 15px 19px;
+  vertical-align: middle;
+  color: #475569;
+  font-size: 11px;
+  border-bottom: 1px solid #f0f2f6;
+}
+
+.communication-page table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Channel */
+
+.communication-page table tbody td:first-child {
+  color: #172033;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+/* Message summary */
+
+.communication-page table tbody td:nth-child(3) {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+/* Retry count */
+
+.communication-page table tbody td:nth-child(5) {
+  color: #64748b;
+  font-weight: 700;
+}
+
+/* =====================================================
+   DELIVERY STATUS BADGES
+===================================================== */
+
+.communication-page table tbody td span.rounded-full {
+  display: inline-flex;
+  align-items: center;
+  min-height: 25px;
+  padding: 5px 10px;
+  border: 1px solid #dbeafe;
+  border-radius: 30px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+/* =====================================================
+   RETRY BUTTON
+===================================================== */
+
+.communication-page table tbody td button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 31px;
+  padding: 7px 11px;
+  border: 1px solid #e1e7f0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.communication-page table tbody td button:hover {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #2563eb;
+  transform: translateY(-1px);
+}
+
+.communication-page table tbody td button:active {
+  transform: scale(0.97);
+}
+
+/* =====================================================
+   AUDIT LOG TABLE
+===================================================== */
+
+.communication-page .overflow-hidden.rounded-2xl:last-child
+  table tbody td:first-child {
+  color: #1e293b;
+  font-weight: 800;
+}
+
+.communication-page .overflow-hidden.rounded-2xl:last-child
+  table tbody td:nth-child(4) {
+  max-width: 350px;
+  color: #64748b;
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+/* =====================================================
+   EMPTY STATES
+===================================================== */
+
+.communication-page table tbody td[colspan] {
+  padding: 28px 20px;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 550;
+  text-align: center;
+  background: #fcfdff;
+}
+
+/* =====================================================
+   SUCCESS / ERROR MESSAGES
+===================================================== */
+
+.communication-page > div > div.rounded-xl.border.px-4 {
+  padding: 13px 17px;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 1.7;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.025);
+}
+
+.communication-page .border-emerald-200 {
+  border-color: #b7efd2;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.communication-page .border-rose-200 {
+  border-color: #fecdd3;
+  background: #fff1f2;
+  color: #be123c;
+}
+
+/* =====================================================
+   BUTTON FOCUS
+===================================================== */
+
+.communication-page button:focus-visible,
+.communication-page input:focus-visible {
+  outline: 3px solid rgba(59, 130, 246, 0.17);
+  outline-offset: 2px;
+}
+
+/* =====================================================
+   RESPONSIVE DESIGN
+===================================================== */
+
+@media (max-width: 1024px) {
+  .communication-page form.rounded-2xl {
+    padding: 22px;
+  }
+
+  .communication-page table thead th,
+  .communication-page table tbody td {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .communication-page {
+    padding-bottom: 18px;
+  }
+
+  .communication-page form.rounded-2xl {
+    padding: 18px;
+  }
+
+  .communication-page form h3 {
+    font-size: 14px;
+    align-items: flex-start;
+  }
+
+  .communication-page form .flex-wrap.items-center.justify-between {
+    align-items: flex-start;
+  }
+
+  .communication-page form button[type="submit"] {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .communication-page form .mt-4.flex {
+    flex-direction: column;
+    gap: 15px;
+  }
+
+  .communication-page .border-b.border-slate-100.p-5 {
+    padding: 18px;
+  }
+
+  .communication-page .border-b.border-slate-100.p-5 h3 {
+    font-size: 13px;
+  }
+
+  .communication-page table {
+    min-width: 700px;
+  }
+}
+
+/* =====================================================
+   REDUCED MOTION ACCESSIBILITY
+===================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .communication-page *,
+  .communication-page *::before,
+  .communication-page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

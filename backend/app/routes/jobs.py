@@ -9,6 +9,7 @@ from app.models.vehicle import Vehicle
 from app.models.workshop import Workshop
 from app.models.appointment import Appointment, AppointmentStatus
 from app.models.service_job import ServiceJob, JobTask, JobStatus, TaskStatus
+from app.models.feedback import ServiceFeedback
 from app.models.notification import NotificationType
 from app.schemas.service_job import (
     ServiceJobCreate,
@@ -18,6 +19,9 @@ from app.schemas.service_job import (
     JobTaskUpdate,
     JobTaskResponse,
     AdditionalWorkDecision,
+    ServiceFeedbackCreate,
+    ServiceFeedbackReview,
+    ServiceFeedbackResponse,
 )
 from app.core.dependencies import (
     get_current_user,
@@ -71,6 +75,7 @@ def _serialize_job(job: ServiceJob, db: Session) -> ServiceJobResponse:
         notes=job.notes,
         symptoms=job.symptoms,
         created_at=job.created_at,
+        updated_at=job.updated_at or job.created_at,
         vehicle_label=f"{vehicle.make} {vehicle.model} ({vehicle.registration_number})" if vehicle else None,
         customer_name=customer.full_name if customer else None,
         workshop_name=workshop.name if workshop else None,
@@ -343,6 +348,158 @@ def add_job_task(
     )
 
 
+@router.get("/feedback/list", response_model=List[ServiceFeedbackResponse])
+def list_service_feedback(
+    workshop_id: Optional[int] = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    query = db.query(ServiceFeedback)
+    if current_user.role == UserRole.CUSTOMER:
+        query = query.filter(ServiceFeedback.customer_id == current_user.id)
+    else:
+        accessible = get_accessible_workshop_ids(db, current_user)
+        if workshop_id is not None:
+            verify_workshop_access(db, current_user, workshop_id)
+            query = query.filter(ServiceFeedback.workshop_id == workshop_id)
+        else:
+            if not accessible:
+                return []
+            query = query.filter(ServiceFeedback.workshop_id.in_(accessible))
+
+    items = query.order_by(ServiceFeedback.created_at.desc()).all()
+    out = []
+    for f in items:
+        cust = db.query(User).filter(User.id == f.customer_id).first()
+        out.append(
+            ServiceFeedbackResponse(
+                id=f.id,
+                job_id=f.job_id,
+                workshop_id=f.workshop_id,
+                customer_id=f.customer_id,
+                customer_name=cust.full_name if cust else None,
+                rating=f.rating,
+                comment=f.comment,
+                has_dispute=f.has_dispute,
+                disputed_item=f.disputed_item,
+                dispute_status=f.dispute_status,
+                manager_resolution_note=f.manager_resolution_note,
+                reviewed_by=f.reviewed_by,
+                created_at=f.created_at,
+            )
+        )
+    return out
+
+
+@router.post("/{job_id}/feedback", response_model=ServiceFeedbackResponse, status_code=status.HTTP_201_CREATED)
+def submit_service_feedback(
+    job_id: int,
+    data: ServiceFeedbackCreate,
+    current_user: User = Depends(require_roles(UserRole.CUSTOMER)),
+    db: Session = Depends(get_db),
+):
+    job = db.query(ServiceJob).filter(ServiceJob.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Service job not found.")
+
+    vehicle = db.query(Vehicle).filter(Vehicle.id == job.vehicle_id).first()
+    if not vehicle or vehicle.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied. You can only review your own service jobs.")
+
+    if job.status not in (JobStatus.COMPLETED, JobStatus.RELEASED):
+        raise HTTPException(
+            status_code=400,
+            detail="Feedback can be submitted after service completion.",
+        )
+
+    existing = db.query(ServiceFeedback).filter(ServiceFeedback.job_id == job.id).first()
+    if existing:
+        raise HTTPException(status_code=409, detail="Feedback has already been submitted for this job.")
+
+    fb = ServiceFeedback(
+        job_id=job.id,
+        workshop_id=job.workshop_id,
+        customer_id=current_user.id,
+        rating=data.rating,
+        comment=data.comment,
+        has_dispute=data.has_dispute,
+        disputed_item=data.disputed_item.strip() if data.disputed_item else None,
+        dispute_status="pending_review" if data.has_dispute else "none",
+    )
+    db.add(fb)
+    db.flush()
+
+    log_audit_event(
+        db,
+        user_id=current_user.id,
+        action="CUSTOMER_FEEDBACK_SUBMITTED",
+        entity_type="service_feedback",
+        entity_id=fb.id,
+        new_values={"job_id": job.id, "rating": data.rating, "has_dispute": data.has_dispute},
+    )
+    db.commit()
+    db.refresh(fb)
+    return ServiceFeedbackResponse(
+        id=fb.id,
+        job_id=fb.job_id,
+        workshop_id=fb.workshop_id,
+        customer_id=fb.customer_id,
+        customer_name=current_user.full_name,
+        rating=fb.rating,
+        comment=fb.comment,
+        has_dispute=fb.has_dispute,
+        disputed_item=fb.disputed_item,
+        dispute_status=fb.dispute_status,
+        manager_resolution_note=fb.manager_resolution_note,
+        reviewed_by=fb.reviewed_by,
+        created_at=fb.created_at,
+    )
+
+
+@router.patch("/feedback/{feedback_id}/review", response_model=ServiceFeedbackResponse)
+def review_feedback_dispute(
+    feedback_id: int,
+    data: ServiceFeedbackReview,
+    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    db: Session = Depends(get_db),
+):
+    fb = db.query(ServiceFeedback).filter(ServiceFeedback.id == feedback_id).first()
+    if not fb:
+        raise HTTPException(status_code=404, detail="Feedback record not found.")
+    verify_workshop_access(db, current_user, fb.workshop_id)
+
+    fb.dispute_status = data.dispute_status
+    fb.manager_resolution_note = data.manager_resolution_note.strip()
+    fb.reviewed_by = current_user.id
+
+    log_audit_event(
+        db,
+        user_id=current_user.id,
+        action="DISPUTE_REVIEWED",
+        entity_type="service_feedback",
+        entity_id=fb.id,
+        new_values={"dispute_status": data.dispute_status},
+    )
+    db.commit()
+    db.refresh(fb)
+    cust = db.query(User).filter(User.id == fb.customer_id).first()
+    return ServiceFeedbackResponse(
+        id=fb.id,
+        job_id=fb.job_id,
+        workshop_id=fb.workshop_id,
+        customer_id=fb.customer_id,
+        customer_name=cust.full_name if cust else None,
+        rating=fb.rating,
+        comment=fb.comment,
+        has_dispute=fb.has_dispute,
+        disputed_item=fb.disputed_item,
+        dispute_status=fb.dispute_status,
+        manager_resolution_note=fb.manager_resolution_note,
+        reviewed_by=fb.reviewed_by,
+        created_at=fb.created_at,
+    )
+
+
 @router.patch("/tasks/{task_id}", response_model=JobTaskResponse)
 def update_job_task(
     task_id: int,
@@ -410,6 +567,158 @@ def update_job_task(
     )
 
 
+@router.get("/feedback/list", response_model=List[ServiceFeedbackResponse])
+def list_service_feedback(
+    workshop_id: Optional[int] = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    query = db.query(ServiceFeedback)
+    if current_user.role == UserRole.CUSTOMER:
+        query = query.filter(ServiceFeedback.customer_id == current_user.id)
+    else:
+        accessible = get_accessible_workshop_ids(db, current_user)
+        if workshop_id is not None:
+            verify_workshop_access(db, current_user, workshop_id)
+            query = query.filter(ServiceFeedback.workshop_id == workshop_id)
+        else:
+            if not accessible:
+                return []
+            query = query.filter(ServiceFeedback.workshop_id.in_(accessible))
+
+    items = query.order_by(ServiceFeedback.created_at.desc()).all()
+    out = []
+    for f in items:
+        cust = db.query(User).filter(User.id == f.customer_id).first()
+        out.append(
+            ServiceFeedbackResponse(
+                id=f.id,
+                job_id=f.job_id,
+                workshop_id=f.workshop_id,
+                customer_id=f.customer_id,
+                customer_name=cust.full_name if cust else None,
+                rating=f.rating,
+                comment=f.comment,
+                has_dispute=f.has_dispute,
+                disputed_item=f.disputed_item,
+                dispute_status=f.dispute_status,
+                manager_resolution_note=f.manager_resolution_note,
+                reviewed_by=f.reviewed_by,
+                created_at=f.created_at,
+            )
+        )
+    return out
+
+
+@router.post("/{job_id}/feedback", response_model=ServiceFeedbackResponse, status_code=status.HTTP_201_CREATED)
+def submit_service_feedback(
+    job_id: int,
+    data: ServiceFeedbackCreate,
+    current_user: User = Depends(require_roles(UserRole.CUSTOMER)),
+    db: Session = Depends(get_db),
+):
+    job = db.query(ServiceJob).filter(ServiceJob.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Service job not found.")
+
+    vehicle = db.query(Vehicle).filter(Vehicle.id == job.vehicle_id).first()
+    if not vehicle or vehicle.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied. You can only review your own service jobs.")
+
+    if job.status not in (JobStatus.COMPLETED, JobStatus.RELEASED):
+        raise HTTPException(
+            status_code=400,
+            detail="Feedback can be submitted after service completion.",
+        )
+
+    existing = db.query(ServiceFeedback).filter(ServiceFeedback.job_id == job.id).first()
+    if existing:
+        raise HTTPException(status_code=409, detail="Feedback has already been submitted for this job.")
+
+    fb = ServiceFeedback(
+        job_id=job.id,
+        workshop_id=job.workshop_id,
+        customer_id=current_user.id,
+        rating=data.rating,
+        comment=data.comment,
+        has_dispute=data.has_dispute,
+        disputed_item=data.disputed_item.strip() if data.disputed_item else None,
+        dispute_status="pending_review" if data.has_dispute else "none",
+    )
+    db.add(fb)
+    db.flush()
+
+    log_audit_event(
+        db,
+        user_id=current_user.id,
+        action="CUSTOMER_FEEDBACK_SUBMITTED",
+        entity_type="service_feedback",
+        entity_id=fb.id,
+        new_values={"job_id": job.id, "rating": data.rating, "has_dispute": data.has_dispute},
+    )
+    db.commit()
+    db.refresh(fb)
+    return ServiceFeedbackResponse(
+        id=fb.id,
+        job_id=fb.job_id,
+        workshop_id=fb.workshop_id,
+        customer_id=fb.customer_id,
+        customer_name=current_user.full_name,
+        rating=fb.rating,
+        comment=fb.comment,
+        has_dispute=fb.has_dispute,
+        disputed_item=fb.disputed_item,
+        dispute_status=fb.dispute_status,
+        manager_resolution_note=fb.manager_resolution_note,
+        reviewed_by=fb.reviewed_by,
+        created_at=fb.created_at,
+    )
+
+
+@router.patch("/feedback/{feedback_id}/review", response_model=ServiceFeedbackResponse)
+def review_feedback_dispute(
+    feedback_id: int,
+    data: ServiceFeedbackReview,
+    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    db: Session = Depends(get_db),
+):
+    fb = db.query(ServiceFeedback).filter(ServiceFeedback.id == feedback_id).first()
+    if not fb:
+        raise HTTPException(status_code=404, detail="Feedback record not found.")
+    verify_workshop_access(db, current_user, fb.workshop_id)
+
+    fb.dispute_status = data.dispute_status
+    fb.manager_resolution_note = data.manager_resolution_note.strip()
+    fb.reviewed_by = current_user.id
+
+    log_audit_event(
+        db,
+        user_id=current_user.id,
+        action="DISPUTE_REVIEWED",
+        entity_type="service_feedback",
+        entity_id=fb.id,
+        new_values={"dispute_status": data.dispute_status},
+    )
+    db.commit()
+    db.refresh(fb)
+    cust = db.query(User).filter(User.id == fb.customer_id).first()
+    return ServiceFeedbackResponse(
+        id=fb.id,
+        job_id=fb.job_id,
+        workshop_id=fb.workshop_id,
+        customer_id=fb.customer_id,
+        customer_name=cust.full_name if cust else None,
+        rating=fb.rating,
+        comment=fb.comment,
+        has_dispute=fb.has_dispute,
+        disputed_item=fb.disputed_item,
+        dispute_status=fb.dispute_status,
+        manager_resolution_note=fb.manager_resolution_note,
+        reviewed_by=fb.reviewed_by,
+        created_at=fb.created_at,
+    )
+
+
 @router.post("/tasks/{task_id}/approve", response_model=JobTaskResponse)
 def approve_additional_work(
     task_id: int,
@@ -462,4 +771,156 @@ def approve_additional_work(
         notes=task.notes,
         completion_method=task.completion_method,
         created_at=task.created_at,
+    )
+
+
+@router.get("/feedback/list", response_model=List[ServiceFeedbackResponse])
+def list_service_feedback(
+    workshop_id: Optional[int] = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    query = db.query(ServiceFeedback)
+    if current_user.role == UserRole.CUSTOMER:
+        query = query.filter(ServiceFeedback.customer_id == current_user.id)
+    else:
+        accessible = get_accessible_workshop_ids(db, current_user)
+        if workshop_id is not None:
+            verify_workshop_access(db, current_user, workshop_id)
+            query = query.filter(ServiceFeedback.workshop_id == workshop_id)
+        else:
+            if not accessible:
+                return []
+            query = query.filter(ServiceFeedback.workshop_id.in_(accessible))
+
+    items = query.order_by(ServiceFeedback.created_at.desc()).all()
+    out = []
+    for f in items:
+        cust = db.query(User).filter(User.id == f.customer_id).first()
+        out.append(
+            ServiceFeedbackResponse(
+                id=f.id,
+                job_id=f.job_id,
+                workshop_id=f.workshop_id,
+                customer_id=f.customer_id,
+                customer_name=cust.full_name if cust else None,
+                rating=f.rating,
+                comment=f.comment,
+                has_dispute=f.has_dispute,
+                disputed_item=f.disputed_item,
+                dispute_status=f.dispute_status,
+                manager_resolution_note=f.manager_resolution_note,
+                reviewed_by=f.reviewed_by,
+                created_at=f.created_at,
+            )
+        )
+    return out
+
+
+@router.post("/{job_id}/feedback", response_model=ServiceFeedbackResponse, status_code=status.HTTP_201_CREATED)
+def submit_service_feedback(
+    job_id: int,
+    data: ServiceFeedbackCreate,
+    current_user: User = Depends(require_roles(UserRole.CUSTOMER)),
+    db: Session = Depends(get_db),
+):
+    job = db.query(ServiceJob).filter(ServiceJob.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Service job not found.")
+
+    vehicle = db.query(Vehicle).filter(Vehicle.id == job.vehicle_id).first()
+    if not vehicle or vehicle.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied. You can only review your own service jobs.")
+
+    if job.status not in (JobStatus.COMPLETED, JobStatus.RELEASED):
+        raise HTTPException(
+            status_code=400,
+            detail="Feedback can be submitted after service completion.",
+        )
+
+    existing = db.query(ServiceFeedback).filter(ServiceFeedback.job_id == job.id).first()
+    if existing:
+        raise HTTPException(status_code=409, detail="Feedback has already been submitted for this job.")
+
+    fb = ServiceFeedback(
+        job_id=job.id,
+        workshop_id=job.workshop_id,
+        customer_id=current_user.id,
+        rating=data.rating,
+        comment=data.comment,
+        has_dispute=data.has_dispute,
+        disputed_item=data.disputed_item.strip() if data.disputed_item else None,
+        dispute_status="pending_review" if data.has_dispute else "none",
+    )
+    db.add(fb)
+    db.flush()
+
+    log_audit_event(
+        db,
+        user_id=current_user.id,
+        action="CUSTOMER_FEEDBACK_SUBMITTED",
+        entity_type="service_feedback",
+        entity_id=fb.id,
+        new_values={"job_id": job.id, "rating": data.rating, "has_dispute": data.has_dispute},
+    )
+    db.commit()
+    db.refresh(fb)
+    return ServiceFeedbackResponse(
+        id=fb.id,
+        job_id=fb.job_id,
+        workshop_id=fb.workshop_id,
+        customer_id=fb.customer_id,
+        customer_name=current_user.full_name,
+        rating=fb.rating,
+        comment=fb.comment,
+        has_dispute=fb.has_dispute,
+        disputed_item=fb.disputed_item,
+        dispute_status=fb.dispute_status,
+        manager_resolution_note=fb.manager_resolution_note,
+        reviewed_by=fb.reviewed_by,
+        created_at=fb.created_at,
+    )
+
+
+@router.patch("/feedback/{feedback_id}/review", response_model=ServiceFeedbackResponse)
+def review_feedback_dispute(
+    feedback_id: int,
+    data: ServiceFeedbackReview,
+    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    db: Session = Depends(get_db),
+):
+    fb = db.query(ServiceFeedback).filter(ServiceFeedback.id == feedback_id).first()
+    if not fb:
+        raise HTTPException(status_code=404, detail="Feedback record not found.")
+    verify_workshop_access(db, current_user, fb.workshop_id)
+
+    fb.dispute_status = data.dispute_status
+    fb.manager_resolution_note = data.manager_resolution_note.strip()
+    fb.reviewed_by = current_user.id
+
+    log_audit_event(
+        db,
+        user_id=current_user.id,
+        action="DISPUTE_REVIEWED",
+        entity_type="service_feedback",
+        entity_id=fb.id,
+        new_values={"dispute_status": data.dispute_status},
+    )
+    db.commit()
+    db.refresh(fb)
+    cust = db.query(User).filter(User.id == fb.customer_id).first()
+    return ServiceFeedbackResponse(
+        id=fb.id,
+        job_id=fb.job_id,
+        workshop_id=fb.workshop_id,
+        customer_id=fb.customer_id,
+        customer_name=cust.full_name if cust else None,
+        rating=fb.rating,
+        comment=fb.comment,
+        has_dispute=fb.has_dispute,
+        disputed_item=fb.disputed_item,
+        dispute_status=fb.dispute_status,
+        manager_resolution_note=fb.manager_resolution_note,
+        reviewed_by=fb.reviewed_by,
+        created_at=fb.created_at,
     )
