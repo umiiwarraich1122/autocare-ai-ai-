@@ -463,3 +463,66 @@ export interface ManagerOperationalQueue {
     ready_for_billing_count: number;
   };
 }
+
+// ==========================================
+// MODULE 5: AI VEHICLE INSPECTION TYPES
+// ==========================================
+export type InspectionAngle = "front" | "rear" | "left_side" | "right_side";
+export type InspectionPhase = "gate_in" | "gate_out";
+export type DamageClass = "scratch" | "dent" | "paint_damage";
+
+export interface AIDetectionBox {
+  id: string;
+  damage_class: DamageClass;
+  label: string;
+  confidence: number; // 0 - 1
+  x: number; // percentage 0-100
+  y: number;
+  w: number;
+  h: number;
+  source: "yolov8_candidate" | "manual_inspector";
+  review_status: "pending" | "accepted" | "rejected";
+  reviewer_note?: string;
+}
+
+export interface InspectionPhotoRecord {
+  angle: InspectionAngle;
+  image_url: string;
+  captured_at: string;
+  captured_by: string;
+  quality_flag: "ok" | "glare_warning" | "blur_warning";
+  detections: AIDetectionBox[];
+}
+
+export interface InspectionComparisonRow {
+  angle: InspectionAngle;
+  status: "matched_pre_existing" | "possible_new_damage" | "inconclusive" | "clean";
+  summary: string;
+  human_decision?: "confirmed_pre_existing" | "confirmed_new_review" | "dismissed_lighting" | null;
+  reviewer_name?: string;
+  reviewed_at?: string;
+}
+
+export interface VehicleInspectionRecord {
+  job_id: number;
+  version: number;
+  ai_mode: "yolov8_assisted" | "manual_fallback";
+  gate_in: Partial<Record<InspectionAngle, InspectionPhotoRecord>>;
+  gate_out: Partial<Record<InspectionAngle, InspectionPhotoRecord>>;
+  comparisons: InspectionComparisonRow[];
+  finalized_by?: string | null;
+  updated_at: string;
+}
+
+// ==========================================
+// MODULE 3: MECHANIC VOICE COMMAND LOG
+// ==========================================
+export interface VoiceCommandLogEntry {
+  id: string;
+  timestamp: string;
+  transcript: string;
+  matched_task_id?: number | null;
+  matched_task_title?: string | null;
+  confidence: number;
+  outcome: "confirmed" | "cancelled" | "ambiguous_fallback" | "unsupported";
+}

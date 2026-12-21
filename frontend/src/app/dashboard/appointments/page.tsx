@@ -23,6 +23,7 @@ import {
   createVehicle,
   decideAppointment,
   fetchAppointments,
+  fetchBranchCustomers,
   fetchVehicles,
 } from "@/lib/api";
 
@@ -44,6 +45,10 @@ function AppointmentsContent({
 }) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [customers, setCustomers] = useState<
+    Array<{ id: number; full_name: string; email: string; phone: string }>
+  >([]);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<number | "">("");
 
   const [msg, setMsg] = useState<{
     type: "ok" | "err";
@@ -71,6 +76,7 @@ function AppointmentsContent({
   );
 
   const [serviceDesc, setServiceDesc] = useState("");
+  const [bookingSource, setBookingSource] = useState<"walk_in" | "phone">("phone");
 
   // Loading state
   const [loading, setLoading] = useState(true);
@@ -88,6 +94,18 @@ function AppointmentsContent({
 
       setVehicles(vList);
       setAppointments(aList);
+
+      if (user.role === "manager") {
+        try {
+          const cList = await fetchBranchCustomers();
+          setCustomers(cList);
+          if (!selectedCustomerId && cList.length > 0) {
+            setSelectedCustomerId(cList[0].id);
+          }
+        } catch {
+          setCustomers([]);
+        }
+      }
 
       if (!vehicleId && vList.length > 0) {
         setVehicleId(vList[0].id);
@@ -110,10 +128,24 @@ function AppointmentsContent({
   };
 
   useEffect(() => {
+    if (user.role === "owner") return;
     loadAll();
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedWorkshopId]);
+
+  if (user.role === "owner") {
+    return (
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
+        <h3 className="text-sm font-bold text-slate-900">
+          Branch Manager &amp; Customer Workspace
+        </h3>
+        <p className="mt-1 text-xs text-slate-600">
+          Vehicle registration, phone/walk-in appointments, and check-ins are handled by Branch Managers (and Customers for their own vehicles). Super Owners monitor cross-branch metrics from Overview.
+        </p>
+      </div>
+    );
+  }
 
   // --------------------------------
   // ADD VEHICLE
@@ -124,11 +156,21 @@ function AppointmentsContent({
     setMsg(null);
 
     try {
+      if (user.role !== "customer" && !selectedCustomerId) {
+        setMsg({
+          type: "err",
+          text: "Please select a customer before registering a walk-in vehicle.",
+        });
+        return;
+      }
+
       const v = await createVehicle({
         registration_number: regNo,
         make,
         model,
         year: year ? Number(year) : undefined,
+        customer_id:
+          user.role === "customer" ? undefined : Number(selectedCustomerId),
       });
 
       setMsg({
@@ -172,7 +214,7 @@ function AppointmentsContent({
         workshop_id: Number(branchId),
         preferred_date: prefDate,
         service_description: serviceDesc,
-        source: user.role === "customer" ? "online" : "walk_in",
+        source: user.role === "customer" ? "online" : bookingSource,
       });
 
       setMsg({
@@ -401,6 +443,29 @@ function AppointmentsContent({
 
             <form onSubmit={handleAddVehicle} className="ap-form-grid">
 
+              {user.role !== "customer" && (
+                <div className="ap-field">
+                  <label>Vehicle Owner (Customer)</label>
+
+                  <select
+                    required
+                    value={selectedCustomerId}
+                    onChange={(e) =>
+                      setSelectedCustomerId(
+                        e.target.value ? Number(e.target.value) : ""
+                      )
+                    }
+                  >
+                    <option value="">Select Customer</option>
+                    {customers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.full_name} ({c.email})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div className="ap-field">
                 <label>Registration Number</label>
 
@@ -546,6 +611,22 @@ function AppointmentsContent({
                 />
               </div>
 
+              {user.role === "manager" && (
+                <div className="ap-field">
+                  <label>Booking Source</label>
+
+                  <select
+                    value={bookingSource}
+                    onChange={(e) =>
+                      setBookingSource(e.target.value as "walk_in" | "phone")
+                    }
+                  >
+                    <option value="phone">Phone Call</option>
+                    <option value="walk_in">Walk-In Customer</option>
+                  </select>
+                </div>
+              )}
+
               <div className="ap-field ap-field-full">
                 <label>Service Description</label>
 
@@ -675,7 +756,7 @@ function AppointmentsContent({
 
             <div>
               <div className="ap-title-row">
-                <h2>Appointments Queue</h2>
+                <h2>{user.role === "customer" ? "My Bookings" : "Appointments Queue"}</h2>
 
                 <span className="ap-count-badge">
                   {appointments.length} Total
@@ -683,7 +764,9 @@ function AppointmentsContent({
               </div>
 
               <p>
-                Review appointment requests, confirmations and check-ins.
+                {user.role === "customer"
+                  ? "Track your service requests, confirmations, and scheduled visits."
+                  : "Review appointment requests, confirmations and check-ins."}
               </p>
             </div>
 
@@ -813,7 +896,7 @@ function AppointmentsContent({
 
                       <div className="ap-action-buttons">
 
-                        {user.role !== "customer" &&
+                        {user.role === "manager" &&
                           a.status === "requested" && (
                             <>
                               <button
@@ -840,7 +923,7 @@ function AppointmentsContent({
                             </>
                           )}
 
-                        {user.role !== "customer" &&
+                        {user.role === "manager" &&
                           a.status === "confirmed" && (
                             <button
                               type="button"
@@ -898,8 +981,16 @@ function AppointmentsContent({
 export default function AppointmentsPage() {
   return (
     <DashboardShell
-      title="Vehicles & Appointments"
-      subtitle="Vehicle registration, branch slot booking, confirmation & check-in"
+      title={(u) =>
+        u.role === "customer"
+          ? "My Vehicles & Bookings"
+          : "Appointments & Check-In"
+      }
+      subtitle={(u) =>
+        u.role === "customer"
+          ? "Register your vehicles, request service appointments & track booking status"
+          : "Review booking requests, walk-in vehicles, confirmations & job check-in"
+      }
     >
       {({ user, workshops, selectedWorkshopId }) => (
         <AppointmentsContent

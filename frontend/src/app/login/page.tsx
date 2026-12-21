@@ -112,7 +112,14 @@ export default function LoginPage() {
         <section className="login-brand-panel">
           <div className="login-brand-content">
             <Link href="/" className="login-logo">
-              <div className="login-logo-icon">A</div>
+              <div className="login-logo-icon overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/Logo.jpeg"
+                  alt="AutoCare AI Logo"
+                  className="h-full w-full object-cover"
+                />
+              </div>
               <div>
                 <h1 className="login-brand-title">
                   AutoCare <span style={{ color: "#60a5fa" }}>AI</span>
@@ -162,7 +169,14 @@ export default function LoginPage() {
         <section className="login-form-panel">
           <div className="login-form-content">
             <Link href="/" className="login-mobile-logo">
-              <div className="login-logo-icon">A</div>
+              <div className="login-logo-icon overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/Logo.jpeg"
+                  alt="AutoCare AI Logo"
+                  className="h-full w-full object-cover"
+                />
+              </div>
               <div>
                 <h2 className="login-brand-title">
                   AutoCare <span style={{ color: "#2563eb" }}>AI</span>

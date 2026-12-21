@@ -2,6 +2,7 @@
 
 import { useState, useRef, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import {
   ArrowRight,
@@ -15,7 +16,7 @@ import {
 } from "lucide-react";
 
 import PasswordInput from "./PasswordInput";
-import { loginUser } from "@/lib/api";
+import { clearAuthSession, loginUser, saveAuthSession } from "@/lib/api";
 
 
 type ToastType = "success" | "error";
@@ -28,6 +29,7 @@ interface ToastData {
 
 
 export default function LoginForm() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -107,22 +109,18 @@ export default function LoginForm() {
       // BACKEND LOGIN API
       const response = await loginUser(email.trim(), password);
 
-      // SAVE AUTHENTICATION DATA
-      const storage = rememberMe ? localStorage : sessionStorage;
-
-      storage.setItem("access_token", response.access_token);
-
-      storage.setItem(
-        "user",
-        JSON.stringify(response.user)
-      );
+      // SAVE AUTHENTICATION DATA (clear any stale session first)
+      clearAuthSession();
+      saveAuthSession(response, rememberMe);
 
       // SUCCESS POPUP
       showToast(
         "success",
         "Welcome Back!",
-        `You have successfully signed in to AutoCare AI, ${response.user.full_name}.`
+        `You have successfully signed in to AutoCare AI, ${response.user.full_name}. Redirecting...`
       );
+
+      router.push("/dashboard");
 
     } catch (error) {
       const message =
@@ -332,6 +330,34 @@ export default function LoginForm() {
           </button>
 
         </form>
+
+
+        {/* DEMO ROLE QUICK-FILL */}
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/80 p-3">
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Quick Demo Accounts (Password: AutoCare@2026)
+          </p>
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+            {[
+              { label: "Owner", email: "amna.owner@autocare.ai" },
+              { label: "Manager", email: "manager.gujrat@autocare.ai" },
+              { label: "Mechanic", email: "mechanic.gujrat@autocare.ai" },
+              { label: "Customer", email: "customer1@autocare.ai" },
+            ].map((demo) => (
+              <button
+                key={demo.email}
+                type="button"
+                onClick={() => {
+                  setEmail(demo.email);
+                  setPassword("AutoCare@2026");
+                }}
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+              >
+                {demo.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
 
         {/* SECURITY NOTE */}

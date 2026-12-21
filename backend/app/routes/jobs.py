@@ -125,7 +125,7 @@ def list_service_jobs(
 @router.post("", response_model=ServiceJobResponse, status_code=status.HTTP_201_CREATED)
 def create_service_job(
     data: ServiceJobCreate,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     verify_workshop_access(db, current_user, data.workshop_id)
@@ -220,7 +220,7 @@ def get_service_job(
 def update_job_status(
     job_id: int,
     data: ServiceJobStatusUpdate,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     job = db.query(ServiceJob).filter(ServiceJob.id == job_id).first()
@@ -275,7 +275,7 @@ def update_job_status(
 def add_job_task(
     job_id: int,
     data: JobTaskCreate,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER, UserRole.EMPLOYEE, UserRole.STAFF)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER, UserRole.EMPLOYEE, UserRole.STAFF)),
     db: Session = Depends(get_db),
 ):
     job = db.query(ServiceJob).filter(ServiceJob.id == job_id).first()
@@ -460,7 +460,7 @@ def submit_service_feedback(
 def review_feedback_dispute(
     feedback_id: int,
     data: ServiceFeedbackReview,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     fb = db.query(ServiceFeedback).filter(ServiceFeedback.id == feedback_id).first()
@@ -504,7 +504,7 @@ def review_feedback_dispute(
 def update_job_task(
     task_id: int,
     data: JobTaskUpdate,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER, UserRole.EMPLOYEE, UserRole.STAFF)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER, UserRole.EMPLOYEE, UserRole.STAFF)),
     db: Session = Depends(get_db),
 ):
     task = db.query(JobTask).filter(JobTask.id == task_id).first()
@@ -524,11 +524,11 @@ def update_job_task(
 
     if data.status is not None:
         if task.status == TaskStatus.COMPLETED and data.status != "completed":
-            if current_user.role not in (UserRole.OWNER, UserRole.MANAGER) or not data.reopen_reason:
+            if current_user.role != UserRole.MANAGER or not data.reopen_reason:
                 raise HTTPException(status_code=400, detail="Reopening a completed task requires manager role and a reason.")
         task.status = TaskStatus(data.status)
 
-    if data.mechanic_id is not None and current_user.role in (UserRole.OWNER, UserRole.MANAGER):
+    if data.mechanic_id is not None and current_user.role == UserRole.MANAGER:
         task.mechanic_id = data.mechanic_id
     if data.actual_cost is not None:
         task.actual_cost = data.actual_cost
@@ -679,7 +679,7 @@ def submit_service_feedback(
 def review_feedback_dispute(
     feedback_id: int,
     data: ServiceFeedbackReview,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     fb = db.query(ServiceFeedback).filter(ServiceFeedback.id == feedback_id).first()
@@ -886,7 +886,7 @@ def submit_service_feedback(
 def review_feedback_dispute(
     feedback_id: int,
     data: ServiceFeedbackReview,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     fb = db.query(ServiceFeedback).filter(ServiceFeedback.id == feedback_id).first()

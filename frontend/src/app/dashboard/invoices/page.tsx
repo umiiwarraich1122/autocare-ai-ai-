@@ -122,7 +122,7 @@ function InvoicesContent({ user, selectedWorkshopId }: { user: User; selectedWor
                         >
                           <Eye size={13} /> View / Print
                         </button>
-                        {(user.role === "owner" || user.role === "manager") && inv.status === "draft" && (
+                        {user.role === "manager" && inv.status === "draft" && (
                           <button
                             onClick={() => handleFinalize(inv.id)}
                             className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-blue-700"
@@ -245,7 +245,7 @@ function InvoicesContent({ user, selectedWorkshopId }: { user: User; selectedWor
               </div>
             )}
 
-            {(user.role === "owner" || user.role === "manager") &&
+            {user.role === "manager" &&
               (selectedInvoice.status === "finalized" || selectedInvoice.status === "adjusted") && (
                 <form
                   onSubmit={async (e) => {

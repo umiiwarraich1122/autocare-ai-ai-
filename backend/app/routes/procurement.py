@@ -101,7 +101,7 @@ def list_suppliers(
 @router.post("/suppliers", response_model=SupplierResponse, status_code=status.HTTP_201_CREATED)
 def create_supplier(
     data: SupplierCreate,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     verify_workshop_access(db, current_user, data.workshop_id)
@@ -156,7 +156,7 @@ def list_procurement_orders(
 @router.post("/orders", response_model=ProcurementOrderResponse, status_code=status.HTTP_201_CREATED)
 def create_procurement_order(
     data: ProcurementOrderCreate,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     verify_workshop_access(db, current_user, data.workshop_id)
@@ -242,7 +242,7 @@ def create_procurement_order(
 def receive_procurement_order(
     order_id: int,
     data: ProcurementReceiveRequest,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     order = (
@@ -317,7 +317,7 @@ def receive_procurement_order(
 async def upload_supplier_receipt(
     order_id: int,
     file: UploadFile = File(...),
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     order = db.query(ProcurementOrder).filter(ProcurementOrder.id == order_id).first()
@@ -386,7 +386,7 @@ def download_supplier_receipt(
 @router.post("/orders/{order_id}/cancel", response_model=ProcurementOrderResponse)
 def cancel_procurement_order(
     order_id: int,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     order = db.query(ProcurementOrder).filter(ProcurementOrder.id == order_id).first()

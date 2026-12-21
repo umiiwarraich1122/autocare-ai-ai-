@@ -60,13 +60,16 @@ function BranchesContent({
 
   // Staff Form
   const [showStaffForm, setShowStaffForm] = useState(false);
+  const [sBranchId, setSBranchId] = useState<number | "">(
+    workshops[0]?.id || ""
+  );
 
   const [sName, setSName] = useState("");
   const [sEmail, setSEmail] = useState("");
   const [sPhone, setSPhone] = useState("");
   const [sPassword, setSPassword] = useState("AutoCare@2026");
 
-  const [sRole, setSRole] = useState<"manager" | "employee">(
+  const [sRole, setSRole] = useState<"manager" | "employee" | "staff">(
     "employee"
   );
 
@@ -75,7 +78,16 @@ function BranchesContent({
     if (!activeBranchId && workshops.length > 0) {
       setActiveBranchId(workshops[0].id);
     }
-  }, [workshops, activeBranchId]);
+    if (!sBranchId && workshops.length > 0) {
+      setSBranchId(activeBranchId || workshops[0].id);
+    }
+  }, [workshops, activeBranchId, sBranchId]);
+
+  useEffect(() => {
+    if (activeBranchId) {
+      setSBranchId(activeBranchId);
+    }
+  }, [activeBranchId]);
 
   // Load Branch Staff
   const loadStaff = async (branchId: number) => {
@@ -178,7 +190,11 @@ function BranchesContent({
   const handleCreateStaff = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!activeBranchId) return;
+    const targetBranchId = Number(sBranchId || activeBranchId);
+    if (!targetBranchId) {
+      setMsg({ type: "err", text: "Please select a workshop branch first." });
+      return;
+    }
 
     setMsg(null);
 
@@ -189,12 +205,16 @@ function BranchesContent({
         phone: sPhone,
         password: sPassword,
         role: sRole,
-        workshop_id: activeBranchId,
+        workshop_id: targetBranchId,
       });
+
+      const targetBranchName =
+        workshops.find((w) => w.id === targetBranchId)?.name ||
+        `Branch #${targetBranchId}`;
 
       setMsg({
         type: "ok",
-        text: `Staff account '${created.full_name}' (${created.role}) added.`,
+        text: `Staff account '${created.full_name}' (${created.role}) saved to Supabase under ${targetBranchName}.`,
       });
 
       setSName("");
@@ -203,8 +223,10 @@ function BranchesContent({
       setSPassword("AutoCare@2026");
 
       setShowStaffForm(false);
+      setActiveBranchId(targetBranchId);
 
-      loadStaff(activeBranchId);
+      await loadStaff(targetBranchId);
+      refreshShell();
     } catch (err) {
       setMsg({
         type: "err",
@@ -277,7 +299,8 @@ function BranchesContent({
           </div>
         )}
 
-        {/* BRANCH MANAGEMENT */}
+        {/* BRANCH MANAGEMENT (Owner multi-branch control only) */}
+        {user.role === "owner" && (
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
 
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -473,6 +496,7 @@ function BranchesContent({
           </div>
 
         </section>
+        )}
 
         {/* STAFF MANAGEMENT */}
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -507,8 +531,25 @@ function BranchesContent({
           {showStaffForm && (
             <form
               onSubmit={handleCreateStaff}
-              className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-5"
+              className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-3"
             >
+
+              <select
+                required
+                value={sBranchId}
+                disabled={user.role !== "owner"}
+                onChange={(e) =>
+                  setSBranchId(e.target.value ? Number(e.target.value) : "")
+                }
+                aria-label="Select branch for staff member"
+              >
+                <option value="">Select Workshop Branch</option>
+                {workshops.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name} {w.city ? `(${w.city})` : ""}
+                  </option>
+                ))}
+              </select>
 
               <input
                 required
@@ -545,12 +586,16 @@ function BranchesContent({
                 value={sRole}
                 onChange={(e) =>
                   setSRole(
-                    e.target.value as "manager" | "employee"
+                    e.target.value as "manager" | "employee" | "staff"
                   )
                 }
               >
                 <option value="employee">
-                  Mechanic / Staff
+                  Mechanic (Employee)
+                </option>
+
+                <option value="staff">
+                  Gate / Inspection Staff
                 </option>
 
                 {user.role === "owner" && (
@@ -560,7 +605,7 @@ function BranchesContent({
                 )}
               </select>
 
-              <div className="flex gap-2 sm:col-span-2 lg:col-span-5">
+              <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
 
                 <button
                   type="submit"
@@ -717,8 +762,16 @@ function BranchesContent({
 export default function BranchesPage() {
   return (
     <DashboardShell
-      title="Branches & Staff Administration"
-      subtitle="Multi-branch configuration, manager appointments & scoped permissions"
+      title={(u) =>
+        u.role === "manager"
+          ? "Branch Staff Administration"
+          : "Branches & Staff Administration"
+      }
+      subtitle={(u) =>
+        u.role === "manager"
+          ? "Manage mechanics and staff accounts assigned to your branch"
+          : "Multi-branch configuration, manager appointments & scoped permissions"
+      }
     >
       {({ user, workshops, refreshShell }) => (
         <BranchesContent

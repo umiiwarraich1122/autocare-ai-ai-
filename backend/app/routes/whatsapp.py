@@ -72,7 +72,7 @@ def mark_all_notifications_read(
 @router.get("/whatsapp/config/{workshop_id}", response_model=WhatsAppConfigResponse)
 def get_whatsapp_config(
     workshop_id: int,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.OWNER)),
     db: Session = Depends(get_db),
 ):
     verify_workshop_access(db, current_user, workshop_id)
@@ -90,7 +90,7 @@ def get_whatsapp_config(
 @router.put("/whatsapp/config", response_model=WhatsAppConfigResponse)
 def upsert_whatsapp_config(
     data: WhatsAppConfigUpdate,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.OWNER)),
     db: Session = Depends(get_db),
 ):
     verify_workshop_access(db, current_user, data.workshop_id)
@@ -123,7 +123,7 @@ def upsert_whatsapp_config(
 @router.get("/whatsapp/outbox", response_model=List[MessageOutboxResponse])
 def list_message_outbox(
     workshop_id: Optional[int] = None,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.OWNER)),
     db: Session = Depends(get_db),
 ):
     accessible = get_accessible_workshop_ids(db, current_user)
@@ -142,7 +142,7 @@ def list_message_outbox(
 @router.post("/whatsapp/outbox/{outbox_id}/retry", response_model=MessageOutboxResponse)
 def retry_outbox_message(
     outbox_id: int,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.OWNER)),
     db: Session = Depends(get_db),
 ):
     msg = db.query(MessageOutbox).filter(MessageOutbox.id == outbox_id).first()

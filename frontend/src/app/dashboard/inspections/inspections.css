@@ -1,0 +1,492 @@
+/* =====================================================
+   AUTOCARE AI — MODULE 5: AI VEHICLE INSPECTION
+   Matches existing jobs.css / inventory.css design tokens
+===================================================== */
+
+.inspections-page {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding-bottom: 32px;
+  color: #0f172a;
+}
+
+.inspections-page *,
+.inspections-page *::before,
+.inspections-page *::after {
+  box-sizing: border-box;
+}
+
+/* Intro banner */
+.insp-intro {
+  width: 100%;
+  padding: 21px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: #ffffff;
+  border: 1px solid #e7ecf3;
+  border-radius: 15px;
+}
+
+.insp-intro-left {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+}
+
+.insp-intro-icon {
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #2563eb;
+  background: #eff6ff;
+  border-radius: 13px;
+}
+
+.insp-intro h2 {
+  margin: 0;
+  color: #172337;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+}
+
+.insp-intro p {
+  margin: 4px 0 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.insp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.insp-job-select {
+  min-width: 240px;
+  padding: 9px 13px;
+  border: 1px solid #d7e0ec;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 700;
+  outline: none;
+}
+
+.insp-job-select:focus {
+  border-color: #2563eb;
+  background: #ffffff;
+}
+
+/* Summary stats grid */
+.insp-stats-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.insp-stat-card {
+  padding: 18px 19px;
+  background: #ffffff;
+  border: 1px solid #e7ecf3;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.025);
+}
+
+.insp-stat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.insp-stat-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.insp-stat-icon.blue { background: #eff6ff; color: #2563eb; }
+.insp-stat-icon.amber { background: #fffbeb; color: #d97706; }
+.insp-stat-icon.emerald { background: #ecfdf5; color: #059669; }
+.insp-stat-icon.indigo { background: #eef2ff; color: #4f46e5; }
+
+.insp-stat-tag {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.insp-stat-value {
+  margin-top: 12px;
+  font-size: 24px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.5px;
+}
+
+.insp-stat-sub {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: #64748b;
+}
+
+/* Main workspace card */
+.insp-card {
+  background: #ffffff;
+  border: 1px solid #e7ecf3;
+  border-radius: 16px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.025);
+  overflow: hidden;
+}
+
+.insp-card-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid #edf1f7;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: linear-gradient(110deg, #ffffff 0%, #f9fbff 100%);
+}
+
+.insp-card-header h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #172337;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.insp-card-header p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #64748b;
+}
+
+/* Phase Tabs */
+.insp-tabs {
+  display: inline-flex;
+  background: #f1f5f9;
+  padding: 4px;
+  border-radius: 11px;
+  gap: 4px;
+}
+
+.insp-tab {
+  border: none;
+  background: transparent;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.insp-tab.active {
+  background: #ffffff;
+  color: #1d4ed8;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}
+
+/* Buttons */
+.insp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.15s ease;
+}
+
+.insp-btn-primary {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.insp-btn-primary:hover {
+  background: #1d4ed8;
+}
+
+.insp-btn-secondary {
+  background: #ffffff;
+  color: #334155;
+  border-color: #d7e0ec;
+}
+
+.insp-btn-secondary:hover {
+  background: #f8fafc;
+}
+
+.insp-btn-emerald {
+  background: #059669;
+  color: #ffffff;
+}
+
+.insp-btn-emerald:hover {
+  background: #047857;
+}
+
+.insp-btn-amber {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+/* 4-Angle Photo Grid */
+.insp-angle-grid {
+  padding: 22px 24px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.insp-angle-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+}
+
+.insp-angle-header {
+  padding: 12px 15px;
+  background: #f8fafc;
+  border-bottom: 1px solid #edf1f7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.insp-angle-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* Photo Canvas + Bounding Box Overlay */
+.insp-photo-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.insp-photo-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.insp-empty-photo {
+  text-align: center;
+  padding: 24px;
+  color: #64748b;
+}
+
+.insp-empty-photo p {
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.insp-empty-photo span {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.insp-bbox {
+  position: absolute;
+  border-width: 2px;
+  border-style: solid;
+  border-radius: 6px;
+  pointer-events: none;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.65);
+}
+
+.insp-bbox.scratch { border-color: #f59e0b; background: rgba(245, 158, 11, 0.14); }
+.insp-bbox.dent { border-color: #ef4444; background: rgba(239, 68, 68, 0.14); }
+.insp-bbox.paint_damage { border-color: #8b5cf6; background: rgba(139, 92, 246, 0.14); }
+.insp-bbox.rejected { border-style: dashed; opacity: 0.4; }
+
+.insp-bbox-label {
+  position: absolute;
+  top: -21px;
+  left: -2px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.insp-bbox.scratch .insp-bbox-label { background: #d97706; }
+.insp-bbox.dent .insp-bbox-label { background: #dc2626; }
+.insp-bbox.paint_damage .insp-bbox-label { background: #7c3aed; }
+
+/* Detections list inside angle card */
+.insp-angle-body {
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+
+.insp-detection-row {
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.insp-detection-row.accepted {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+.insp-detection-row.rejected {
+  border-color: #e2e8f0;
+  background: #f8fafc;
+  opacity: 0.65;
+}
+
+.insp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.insp-badge.pre-existing { background: #eff6ff; color: #1d4ed8; }
+.insp-badge.possible-new { background: #fef2f2; color: #b91c1c; }
+.insp-badge.inconclusive { background: #fffbeb; color: #b45309; }
+.insp-badge.verified { background: #ecfdf5; color: #047857; }
+.insp-badge.manual { background: #f1f5f9; color: #334155; }
+
+/* Before/After Comparison Grid */
+.insp-compare-grid {
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.insp-compare-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.insp-compare-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 16px;
+}
+
+/* Warning / Info Callouts */
+.insp-alert {
+  margin: 16px 24px 0;
+  padding: 12px 15px;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.insp-alert.warning {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+.insp-alert.info {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+}
+
+@media (max-width: 1024px) {
+  .insp-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .insp-angle-grid,
+  .insp-compare-pair {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  .ac-sidebar,
+  .ac-topbar,
+  .insp-print-hide {
+    display: none !important;
+  }
+  .ac-main,
+  .ac-content {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+  .insp-card {
+    box-shadow: none !important;
+    border-color: #cbd5e1 !important;
+  }
+}

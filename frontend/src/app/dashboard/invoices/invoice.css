@@ -514,7 +514,9 @@
     box-shadow: none !important;
   }
 
-  .invoices-page .print\:hidden {
+  .invoices-page .print\:hidden,
+  .ac-sidebar,
+  .ac-topbar {
     display: none !important;
   }
 

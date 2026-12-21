@@ -337,6 +337,12 @@ export async function fetchVehicles(): Promise<Vehicle[]> {
   return apiFetch<Vehicle[]>("/vehicles");
 }
 
+export async function fetchBranchCustomers(): Promise<
+  Array<{ id: number; full_name: string; email: string; phone: string }>
+> {
+  return apiFetch<Array<{ id: number; full_name: string; email: string; phone: string }>>("/vehicles/customers");
+}
+
 export async function createVehicle(payload: {
   registration_number: string;
   make: string;
@@ -439,7 +445,13 @@ export async function addJobTask(
 
 export async function updateJobTask(
   taskId: number,
-  payload: { status?: string; mechanic_id?: number; actual_cost?: number; notes?: string }
+  payload: {
+    status?: string;
+    mechanic_id?: number;
+    actual_cost?: number;
+    notes?: string;
+    completion_method?: "manual" | "voice";
+  }
 ): Promise<JobTask> {
   return apiFetch<JobTask>(`/jobs/tasks/${taskId}`, {
     method: "PATCH",

@@ -32,8 +32,13 @@ export default function AuthBranding() {
 
       <div className="auth-branding-content">
         <div className="auth-brand">
-          <div className="auth-brand-icon">
-            <Wrench size={25} strokeWidth={2.2} />
+          <div className="auth-brand-icon overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/Logo.jpeg"
+              alt="AutoCare AI Logo"
+              className="h-full w-full object-cover"
+            />
           </div>
 
           <div className="auth-brand-name">

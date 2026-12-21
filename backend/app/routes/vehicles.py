@@ -78,6 +78,35 @@ def check_vehicle_access(
 
 
 # ---------------------------------------------------------
+# GET: List branch customers (for Manager walk-in vehicle registration)
+# ---------------------------------------------------------
+
+@router.get("/customers")
+def list_branch_customers(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if current_user.role not in (UserRole.MANAGER, UserRole.EMPLOYEE, UserRole.STAFF):
+        raise HTTPException(status_code=403, detail="Only branch staff can list customers for walk-in registration.")
+
+    branch_ids = get_accessible_workshop_ids(db, current_user)
+    if not branch_ids:
+        return []
+
+    customers = (
+        db.query(User)
+        .filter(User.role == UserRole.CUSTOMER, User.is_active == True)
+        .filter((User.workshop_id.in_(branch_ids)) | (User.workshop_id == None))
+        .order_by(User.full_name.asc())
+        .all()
+    )
+    return [
+        {"id": c.id, "full_name": c.full_name, "email": c.email, "phone": c.phone}
+        for c in customers
+    ]
+
+
+# ---------------------------------------------------------
 # GET: List vehicles
 # ---------------------------------------------------------
 
@@ -220,7 +249,6 @@ def register_vehicle(
     else:
 
         allowed_roles = [
-            UserRole.OWNER,
             UserRole.MANAGER,
             UserRole.EMPLOYEE,
             UserRole.STAFF,

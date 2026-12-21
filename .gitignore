@@ -12,13 +12,17 @@ env/
 .env.*
 !.env.example
 
-# Private files
+# Private files & local databases
 backend/private_storage/
+*.db
+*.sqlite
+*.sqlite3
 
 # Next.js
 frontend/node_modules/
 frontend/.next/
 frontend/out/
+*.tsbuildinfo
 
 # Build files
 dist/

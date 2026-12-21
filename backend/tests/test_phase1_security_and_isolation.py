@@ -429,3 +429,68 @@ def test_module2_and_module4_queue_receipts_adjustments_and_feedback():
     )
     assert rev.status_code == 200
     assert rev.json()["dispute_status"] == "resolved"
+
+
+def test_strict_role_separation_owner_manager_mechanic():
+    ids = _seed_two_branches()
+    # Add a mechanic in branch 1
+    db = TestingSessionLocal()
+    mech = User(
+        full_name="Mechanic One",
+        workshop_name="Branch Gujrat",
+        email="mech1@test.com",
+        phone="03001110099",
+        hashed_password=hash_password("TestPass@123"),
+        role=UserRole.EMPLOYEE,
+        workshop_id=ids["b1"],
+    )
+    db.add(mech)
+    db.commit()
+    db.close()
+
+    h_owner = _login("owner@test.com")
+    h_mgr1 = _login("mgr1@test.com")
+    h_mech1 = _login("mech1@test.com")
+
+    # 1. Manager CANNOT access Owner-only analytics, assistant, export, audit-logs, or WhatsApp config
+    assert client.get("/dashboard/owner-analytics", headers=h_mgr1).status_code == 403
+    assert client.post("/dashboard/assistant", headers=h_mgr1, json={"question": "Show revenue"}).status_code == 403
+    assert client.get("/dashboard/export-summary", headers=h_mgr1).status_code == 403
+    assert client.get("/dashboard/audit-logs", headers=h_mgr1).status_code == 403
+    assert client.get(f"/whatsapp/config/{ids['b1']}", headers=h_mgr1).status_code == 403
+
+    # 2. Owner CANNOT access Branch Manager daily queue or perform operational writes
+    assert client.get("/dashboard/manager-queue", headers=h_owner).status_code == 403
+    assert client.post(
+        "/inventory",
+        headers=h_owner,
+        json={"workshop_id": ids["b1"], "name": "Owner Blocked Part", "quantity_on_hand": 5},
+    ).status_code == 403
+    assert client.post(
+        "/procurement/suppliers",
+        headers=h_owner,
+        json={"workshop_id": ids["b1"], "name": "Owner Blocked Supplier"},
+    ).status_code == 403
+    assert client.post(
+        "/vehicles",
+        headers=h_owner,
+        json={"registration_number": "OWN-999", "make": "Toyota", "model": "Corolla", "customer_id": ids["cust1"]},
+    ).status_code == 403
+
+    # 3. Manager CAN list branch customers and register a walk-in vehicle
+    custs = client.get("/vehicles/customers", headers=h_mgr1)
+    assert custs.status_code == 200
+    assert any(c["id"] == ids["cust1"] for c in custs.json())
+
+    # 4. Mechanic CANNOT log stock movement without a job_task_id
+    item = client.post(
+        "/inventory",
+        headers=h_mgr1,
+        json={"workshop_id": ids["b1"], "name": "Air Filter", "quantity_on_hand": 10},
+    ).json()
+    r_no_task = client.post(
+        "/inventory/movements",
+        headers=h_mech1,
+        json={"item_id": item["id"], "movement_type": "consumption", "quantity": 1},
+    )
+    assert r_no_task.status_code == 400

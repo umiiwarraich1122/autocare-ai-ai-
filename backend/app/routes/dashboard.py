@@ -629,7 +629,7 @@ def get_owner_analytics(
     period: str = Query(default="monthly", pattern="^(daily|weekly|monthly|all)$"),
     workshop_id: Optional[int] = None,
     service_category: str = Query(default="all", pattern="^(all|maintenance|brakes|engine|inspection)$"),
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.OWNER)),
     db: Session = Depends(get_db),
 ):
     return _compute_owner_analytics(db, current_user, period, workshop_id, service_category)
@@ -638,7 +638,7 @@ def get_owner_analytics(
 @router.post("/assistant", response_model=AssistantQueryResponse)
 def bounded_analytics_assistant(
     payload: AssistantQueryRequest,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.OWNER)),
     db: Session = Depends(get_db),
 ):
     """
@@ -787,7 +787,7 @@ def export_branch_summary_csv(
     period: str = Query(default="all", pattern="^(daily|weekly|monthly|all)$"),
     workshop_id: Optional[int] = None,
     service_category: str = Query(default="all", pattern="^(all|maintenance|brakes|engine|inspection)$"),
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.OWNER)),
     db: Session = Depends(get_db),
 ):
     analytics = _compute_owner_analytics(db, current_user, period, workshop_id, service_category)
@@ -892,7 +892,7 @@ def export_owner_backup_snapshot(
 @router.get("/manager-queue")
 def get_manager_operational_queue(
     workshop_id: Optional[int] = None,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     """
@@ -1032,7 +1032,7 @@ def get_manager_operational_queue(
 @router.get("/audit-logs")
 def list_audit_logs(
     limit: int = 50,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.OWNER)),
     db: Session = Depends(get_db),
 ):
     accessible_ids = get_accessible_workshop_ids(db, current_user)

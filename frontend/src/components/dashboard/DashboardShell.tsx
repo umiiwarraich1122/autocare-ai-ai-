@@ -23,6 +23,8 @@ import {
   ChevronDown,
   ArrowUpRight,
   Settings,
+  ScanEye,
+  Mic,
 } from "lucide-react";
 
 import {
@@ -52,8 +54,8 @@ interface DashboardShellProps {
     refreshShell: () => void;
   }) => ReactNode;
 
-  title: string;
-  subtitle?: string;
+  title: string | ((user: User) => string);
+  subtitle?: string | ((user: User) => string);
 }
 
 
@@ -210,8 +212,13 @@ export default function DashboardShell({
 
         <div className="ac-loading-content">
 
-          <div className="ac-loading-logo">
-            <CarFront size={28} />
+          <div className="ac-loading-logo overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/Logo.jpeg"
+              alt="AutoCare AI Logo"
+              className="h-full w-full object-cover"
+            />
           </div>
 
           <div className="ac-loading-spinner" />
@@ -243,7 +250,7 @@ export default function DashboardShell({
     },
 
     {
-      name: "Branches & Staff",
+      name: user.role === "manager" ? "Branch Staff" : "Branches & Staff",
       href: "/dashboard/branches",
       icon: Building2,
       roles: ["owner", "manager"],
@@ -252,20 +259,37 @@ export default function DashboardShell({
     {
       name:
         user.role === "customer"
-          ? "Vehicles & Bookings"
+          ? "My Vehicles & Bookings"
           : "Appointments",
 
       href: "/dashboard/appointments",
 
       icon: CalendarDays,
 
-      roles: ["owner", "manager", "customer"],
+      roles: ["manager", "customer"],
     },
 
     {
       name: "Service Jobs",
       href: "/dashboard/jobs",
       icon: Wrench,
+      roles: ["manager", "employee", "staff", "customer"],
+    },
+
+    {
+      name: "Voice Tracking",
+      href: "/dashboard/voice",
+      icon: Mic,
+      roles: ["employee", "staff"],
+    },
+
+    {
+      name:
+        user.role === "customer"
+          ? "Inspection Reports"
+          : "Gate Inspections",
+      href: "/dashboard/inspections",
+      icon: ScanEye,
       roles: ["owner", "manager", "employee", "staff", "customer"],
     },
 
@@ -273,7 +297,7 @@ export default function DashboardShell({
       name: "Inventory & Stock",
       href: "/dashboard/inventory",
       icon: Package,
-      roles: ["owner", "manager", "employee", "staff"],
+      roles: ["owner", "manager"],
     },
 
     {
@@ -294,10 +318,13 @@ export default function DashboardShell({
       name: "WhatsApp & Audit",
       href: "/dashboard/communications",
       icon: MessageSquare,
-      roles: ["owner", "manager"],
+      roles: ["owner"],
     },
 
   ].filter((item) => item.roles.includes(user.role));
+
+  const resolvedTitle = typeof title === "function" ? title(user) : title;
+  const resolvedSubtitle = typeof subtitle === "function" ? subtitle(user) : subtitle;
 
 
   const unreadCount = notifications.filter(
@@ -323,8 +350,13 @@ export default function DashboardShell({
 
       <div className="ac-brand">
 
-        <div className="ac-brand-icon">
-          <CarFront size={25} strokeWidth={2.2} />
+        <div className="ac-brand-icon overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/Logo.jpeg"
+            alt="AutoCare AI Logo"
+            className="h-full w-full object-cover"
+          />
         </div>
 
         <div className="ac-brand-info">
@@ -563,13 +595,13 @@ export default function DashboardShell({
             <div className="ac-page-heading">
 
               <div className="ac-breadcrumb">
-                Workspace <span>/</span> {title}
+                Workspace <span>/</span> {resolvedTitle}
               </div>
 
-              <h2>{title}</h2>
+              <h2>{resolvedTitle}</h2>
 
-              {subtitle && (
-                <p>{subtitle}</p>
+              {resolvedSubtitle && (
+                <p>{resolvedSubtitle}</p>
               )}
 
             </div>

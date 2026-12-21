@@ -11,15 +11,18 @@ import {
   retryOutboxMessage,
   updateWhatsAppConfig,
 } from "@/lib/api";
-import type { AuditLogEntry, MessageOutboxItem, WhatsAppConfig, Workshop } from "@/types";
+import type { AuditLogEntry, MessageOutboxItem, User, WhatsAppConfig, Workshop } from "@/types";
 
 function CommunicationsContent({
+  user,
   workshops,
   selectedWorkshopId,
 }: {
+  user: User;
   workshops: Workshop[];
   selectedWorkshopId?: number;
 }) {
+  const isOwner = user.role === "owner";
   const targetBranchId = selectedWorkshopId || workshops[0]?.id;
   const [config, setConfig] = useState<WhatsAppConfig | null>(null);
   const [outbox, setOutbox] = useState<MessageOutboxItem[]>([]);
@@ -42,9 +45,24 @@ function CommunicationsContent({
   };
 
   useEffect(() => {
+    if (!isOwner) return;
     loadAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedWorkshopId, targetBranchId]);
+  }, [selectedWorkshopId, targetBranchId, isOwner]);
+
+  if (!isOwner) {
+    return (
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
+        <ShieldCheck size={24} className="mx-auto text-amber-600" />
+        <h3 className="mt-2 text-sm font-bold text-slate-900">
+          Workshop Owner Access Required
+        </h3>
+        <p className="mt-1 text-xs text-slate-600">
+          WhatsApp Cloud API configuration and cross-branch audit logs are restricted to the Super Admin / Workshop Owner role.
+        </p>
+      </div>
+    );
+  }
 
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -257,8 +275,8 @@ export default function CommunicationsPage() {
       title="WhatsApp Service & Audit Logs"
       subtitle="Meta Cloud API configuration, portal fallback outbox & immutable audit trail"
     >
-      {({ workshops, selectedWorkshopId }) => (
-        <CommunicationsContent workshops={workshops} selectedWorkshopId={selectedWorkshopId} />
+      {({ user, workshops, selectedWorkshopId }) => (
+        <CommunicationsContent user={user} workshops={workshops} selectedWorkshopId={selectedWorkshopId} />
       )}
     </DashboardShell>
   );

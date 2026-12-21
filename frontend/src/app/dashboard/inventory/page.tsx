@@ -314,7 +314,7 @@ function InventoryContent({
               <span>Low Stock Only</span>
             </label>
 
-            {(user.role === "owner" || user.role === "manager") && (
+            {user.role === "manager" && (
               <button
                 type="button"
                 onClick={() => {
@@ -655,6 +655,7 @@ function InventoryContent({
                     </td>
 
                     <td>
+                      {user.role === "manager" ? (
                       <button
                         type="button"
                         onClick={() => {
@@ -668,6 +669,11 @@ function InventoryContent({
                       >
                         Update Stock
                       </button>
+                      ) : (
+                        <span className="text-xs font-semibold text-slate-400">
+                          Read-only
+                        </span>
+                      )}
                     </td>
 
                   </tr>

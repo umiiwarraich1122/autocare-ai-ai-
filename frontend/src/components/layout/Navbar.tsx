@@ -15,8 +15,13 @@ export default function Navbar() {
 
         {/* Brand Logo */}
         <Link href="#home" className="brand-logo">
-          <div className="brand-icon">
-            <CarFront size={25} strokeWidth={2.1} />
+          <div className="brand-icon overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/Logo.jpeg"
+              alt="AutoCare AI Logo"
+              className="h-full w-full object-cover"
+            />
           </div>
 
           <div className="brand-text">

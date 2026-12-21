@@ -99,6 +99,11 @@ def update_workshop(
     for field, value in data.model_dump(exclude_unset=True).items():
         setattr(branch, field, value)
 
+    if data.name is not None:
+        db.query(User).filter(User.workshop_id == branch.id).update(
+            {"workshop_name": branch.name}, synchronize_session=False
+        )
+
     log_audit_event(
         db,
         user_id=current_user.id,

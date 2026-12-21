@@ -92,6 +92,12 @@ def create_appointment(
     if not vehicle:
         raise HTTPException(status_code=404, detail="Vehicle not found.")
 
+    if current_user.role == UserRole.OWNER:
+        raise HTTPException(
+            status_code=403,
+            detail="Owners oversee branches and do not create operational appointments. Branch managers handle walk-in bookings.",
+        )
+
     if current_user.role == UserRole.CUSTOMER and vehicle.customer_id != current_user.id:
         raise HTTPException(status_code=403, detail="You can only book appointments for your own vehicles.")
 
@@ -166,10 +172,10 @@ def decide_appointment(
             raise HTTPException(status_code=403, detail="Access denied.")
         if decision.status != "cancelled":
             raise HTTPException(status_code=403, detail="Customers may only cancel their own appointments.")
-    elif current_user.role in (UserRole.OWNER, UserRole.MANAGER):
+    elif current_user.role == UserRole.MANAGER:
         verify_workshop_access(db, current_user, appt.workshop_id)
     else:
-        raise HTTPException(status_code=403, detail="Only branch managers or owners can decide appointments.")
+        raise HTTPException(status_code=403, detail="Only branch managers can decide appointments.")
 
     old_status = appt.status.value
     new_status = AppointmentStatus(decision.status)

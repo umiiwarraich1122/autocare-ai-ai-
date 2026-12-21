@@ -139,7 +139,14 @@ export default function RegisterPage() {
         <section className="register-brand-panel">
           <div className="register-brand-top">
             <Link href="/" className="register-logo">
-              <div className="register-logo-icon">A</div>
+              <div className="register-logo-icon overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/Logo.jpeg"
+                  alt="AutoCare AI Logo"
+                  className="h-full w-full object-cover"
+                />
+              </div>
               <div>
                 <h1>
                   AutoCare <span>AI</span>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 import {
   Wrench,
@@ -22,25 +23,29 @@ import {
   RefreshCw,
   MessageSquareWarning,
   CheckCheck,
+  ScanEye,
 } from "lucide-react";
 
 import DashboardShell from "@/components/dashboard/DashboardShell";
+import VoiceTaskControl from "@/components/dashboard/VoiceTaskControl";
 
 import "./jobs.css";
 
 import {
   addJobTask,
   approveAdditionalTask,
+  fetchInventory,
   fetchServiceFeedback,
   fetchServiceJobs,
   generateInvoiceDraft,
+  recordStockMovement,
   reviewServiceFeedback,
   submitServiceFeedback,
   updateJobTask,
   updateServiceJobStatus,
 } from "@/lib/api";
 
-import type { ServiceFeedback, ServiceJob, User } from "@/types";
+import type { InventoryItem, ServiceFeedback, ServiceJob, User } from "@/types";
 
 const JOB_STEPS = [
   { key: "checked_in", label: "Checked In" },
@@ -87,6 +92,12 @@ function JobsContent({
 
   // Add Task Form
   const [addingTaskJobId, setAddingTaskJobId] = useState<number | null>(null);
+
+  // Mechanic inline part consumption linked to job_task_id
+  const [branchParts, setBranchParts] = useState<InventoryItem[]>([]);
+  const [partTaskId, setPartTaskId] = useState<number | null>(null);
+  const [selectedPartId, setSelectedPartId] = useState<number | "">("");
+  const [partQty, setPartQty] = useState("1");
 
   const [taskDesc, setTaskDesc] = useState("");
   const [taskCost, setTaskCost] = useState("2500");
@@ -496,6 +507,37 @@ function JobsContent({
       </div>
 
       {/* =================================
+          MECHANIC VOICE COMMAND CONTROL (Module 3)
+      ================================= */}
+      {(user.role === "employee" || user.role === "staff") && (
+        <VoiceTaskControl
+          jobs={jobs}
+          onConfirmVoiceAction={async (taskId, nextStatus) => {
+            setMsg(null);
+            try {
+              await updateJobTask(taskId, {
+                status: nextStatus,
+                completion_method: "voice",
+              });
+              setMsg({
+                type: "ok",
+                text: `Task #${taskId} updated to ${nextStatus.replace("_", " ")} via confirmed voice command!`,
+              });
+              await loadJobs();
+            } catch (err) {
+              setMsg({
+                type: "err",
+                text:
+                  err instanceof Error
+                    ? err.message
+                    : "Voice task update failed.",
+              });
+            }
+          }}
+        />
+      )}
+
+      {/* =================================
           SERVICE JOBS SECTION
       ================================= */}
 
@@ -606,8 +648,21 @@ function JobsContent({
 
                   <div className="jobs-header-actions">
 
-                    {(user.role === "owner" ||
-                      user.role === "manager") && (
+                    {(user.role === "manager" ||
+                      user.role === "staff" ||
+                      user.role === "customer") && (
+                      <Link
+                        href="/dashboard/inspections"
+                        className="jobs-btn jobs-btn-secondary"
+                      >
+                        <ScanEye size={15} />
+                        {user.role === "customer"
+                          ? "Inspection Report"
+                          : "Gate Inspection"}
+                      </Link>
+                    )}
+
+                    {user.role === "manager" && (
 
                       <>
 
@@ -1070,7 +1125,39 @@ function JobsContent({
 
                               )}
 
-                            {user.role !== "customer" &&
+                            {(user.role === "employee" ||
+                              user.role === "staff") &&
+                              t.status !== "completed" &&
+                              t.status !== "cancelled" && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (partTaskId === t.id) {
+                                      setPartTaskId(null);
+                                      return;
+                                    }
+                                    setPartTaskId(t.id);
+                                    setPartQty("1");
+                                    if (branchParts.length === 0) {
+                                      try {
+                                        const inv = await fetchInventory();
+                                        setBranchParts(inv);
+                                        if (inv.length > 0) setSelectedPartId(inv[0].id);
+                                      } catch {
+                                        setBranchParts([]);
+                                      }
+                                    }
+                                  }}
+                                  className="jobs-btn jobs-btn-secondary"
+                                >
+                                  <Plus size={14} />
+                                  Log Part
+                                </button>
+                              )}
+
+                            {(user.role === "manager" ||
+                              user.role === "employee" ||
+                              user.role === "staff") &&
                               t.status !== "completed" &&
                               t.status !== "cancelled" &&
                               (!t.is_additional ||
@@ -1090,6 +1177,81 @@ function JobsContent({
                               )}
 
                           </div>
+
+                          {partTaskId === t.id && (
+                            <form
+                              onSubmit={async (e) => {
+                                e.preventDefault();
+                                if (!selectedPartId) return;
+                                setMsg(null);
+                                try {
+                                  await recordStockMovement({
+                                    item_id: Number(selectedPartId),
+                                    movement_type: "consumption",
+                                    quantity: Number(partQty),
+                                    job_task_id: t.id,
+                                    reference_note: `Consumed on Task #${t.id}`,
+                                    idempotency_key: `task-${t.id}-part-${selectedPartId}-${Date.now()}`,
+                                  });
+                                  setMsg({
+                                    type: "ok",
+                                    text: `Part usage logged and linked to Task #${t.id}.`,
+                                  });
+                                  setPartTaskId(null);
+                                  const inv = await fetchInventory();
+                                  setBranchParts(inv);
+                                } catch (err) {
+                                  setMsg({
+                                    type: "err",
+                                    text:
+                                      err instanceof Error
+                                        ? err.message
+                                        : "Failed to log part usage.",
+                                  });
+                                }
+                              }}
+                              className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs"
+                            >
+                              <select
+                                required
+                                value={selectedPartId}
+                                onChange={(e) =>
+                                  setSelectedPartId(
+                                    e.target.value ? Number(e.target.value) : ""
+                                  )
+                                }
+                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                              >
+                                <option value="">Select Spare Part</option>
+                                {branchParts.map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    {p.name} (Available: {p.quantity_on_hand})
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                type="number"
+                                min={1}
+                                required
+                                value={partQty}
+                                onChange={(e) => setPartQty(e.target.value)}
+                                className="w-20 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                              />
+                              <button
+                                type="submit"
+                                className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700"
+                              >
+                                Confirm Usage
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPartTaskId(null)}
+                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600"
+                              >
+                                Cancel
+                              </button>
+                            </form>
+                          )}
 
                         </div>
 
@@ -1141,7 +1303,7 @@ function JobsContent({
                             )}
                           </div>
 
-                          {(user.role === "owner" || user.role === "manager") &&
+                          {user.role === "manager" &&
                             jobFb.has_dispute &&
                             jobFb.dispute_status === "pending_review" && (
                               <div>

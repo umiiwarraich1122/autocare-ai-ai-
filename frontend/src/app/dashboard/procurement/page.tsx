@@ -32,18 +32,22 @@ import type {
   InventoryItem,
   ProcurementOrder,
   Supplier,
+  User,
   Workshop,
 } from "@/types";
 
 import "./procurement.css";
 
 function ProcurementContent({
+  user,
   workshops,
   selectedWorkshopId,
 }: {
+  user: User;
   workshops: Workshop[];
   selectedWorkshopId?: number;
 }) {
+  const isManager = user.role === "manager";
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [orders, setOrders] = useState<ProcurementOrder[]>([]);
   const [items, setItems] = useState<InventoryItem[]>([]);
@@ -372,6 +376,7 @@ function ProcurementContent({
             </div>
           </div>
 
+          {isManager && (
           <button
             type="button"
             onClick={() => {
@@ -383,6 +388,7 @@ function ProcurementContent({
             <Plus size={16} />
             Add Supplier
           </button>
+          )}
 
         </div>
 
@@ -562,6 +568,7 @@ function ProcurementContent({
             </div>
           </div>
 
+          {isManager && (
           <button
             type="button"
             onClick={() => {
@@ -573,6 +580,7 @@ function ProcurementContent({
             <Plus size={16} />
             Create Purchase Order
           </button>
+          )}
 
         </div>
 
@@ -839,7 +847,7 @@ function ProcurementContent({
 
                       <td>
                         <div className="flex flex-wrap items-center gap-2">
-                          {o.status === "draft" && (
+                          {isManager && o.status === "draft" && (
                             <button
                               type="button"
                               onClick={() => handleReceive(o.id)}
@@ -867,6 +875,7 @@ function ProcurementContent({
                             </span>
                           )}
 
+                          {isManager && (
                           <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-50">
                             <Upload size={12} />
                             {o.receipt_filename ? "Replace Receipt" : "Upload Receipt"}
@@ -887,6 +896,7 @@ function ProcurementContent({
                               }}
                             />
                           </label>
+                          )}
 
                           {o.receipt_filename && (
                             <button
@@ -932,8 +942,9 @@ export default function ProcurementPage() {
       title="Procurement & Expense Tracking"
       subtitle="Supplier management, purchase orders & goods receipt management"
     >
-      {({ workshops, selectedWorkshopId }) => (
+      {({ user, workshops, selectedWorkshopId }) => (
         <ProcurementContent
+          user={user}
           workshops={workshops}
           selectedWorkshopId={selectedWorkshopId}
         />

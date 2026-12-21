@@ -43,8 +43,13 @@ export default function Footer() {
           <div className="footer-brand-column">
 
             <Link href="#home" className="footer-logo">
-              <span className="footer-logo-icon">
-                <Wrench size={23} strokeWidth={2.2} />
+              <span className="footer-logo-icon overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/Logo.jpeg"
+                  alt="AutoCare AI Logo"
+                  className="h-full w-full object-cover"
+                />
               </span>
 
               <span className="footer-logo-text">

@@ -85,7 +85,8 @@ function OverviewContent({
   user: User;
   selectedWorkshopId?: number;
 }) {
-  const isExecutive = user.role === "owner" || user.role === "manager";
+  const isOwner = user.role === "owner";
+  const isManager = user.role === "manager";
   const [period, setPeriod] = useState<PeriodKey>("all");
   const [serviceCategory, setServiceCategory] = useState<CategoryKey>("all");
   const [rankBy, setRankBy] = useState<RankMeasure>("invoiced_sales");
@@ -113,11 +114,14 @@ function OverviewContent({
       }),
     ];
 
-    if (isExecutive) {
+    if (isOwner) {
       tasks.push(
         fetchOwnerAnalytics(period, selectedWorkshopId, serviceCategory).then((res) => {
           if (active) setOwnerData(res);
-        }),
+        })
+      );
+    } else if (isManager) {
+      tasks.push(
         fetchManagerQueue(selectedWorkshopId).then((res) => {
           if (active) setMgrQueue(res);
         })
@@ -135,7 +139,7 @@ function OverviewContent({
     return () => {
       active = false;
     };
-  }, [selectedWorkshopId, period, serviceCategory, isExecutive]);
+  }, [selectedWorkshopId, period, serviceCategory, isOwner, isManager]);
 
   const handleExportCsv = async () => {
     try {
@@ -200,8 +204,185 @@ function OverviewContent({
 
   const isCustomer = data.role === "customer";
 
+  // Dedicated Branch Manager Overview (Module 2 — Single-Branch Operations)
+  if (isManager) {
+    const managerCards = [
+      { title: "Pending Appointments", value: String(data.pending_appointments), sub: `${data.total_appointments} total branch bookings`, icon: CalendarDays, tone: "bg-amber-50 text-amber-600" },
+      { title: "Active Service Jobs", value: String(data.active_jobs), sub: `${data.completed_jobs} completed jobs`, icon: Wrench, tone: "bg-blue-50 text-blue-600" },
+      { title: "Ready for Billing", value: String(data.ready_for_billing_jobs), sub: "Awaiting invoice finalization", icon: Receipt, tone: "bg-indigo-50 text-indigo-600" },
+      { title: "Low-Stock Alerts", value: String(data.low_stock_alerts), sub: `${data.total_vehicles} branch vehicles`, icon: AlertTriangle, tone: "bg-rose-50 text-rose-600" },
+    ];
+
+    return (
+      <div className="dashboard-overview space-y-6">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          {managerCards.map((card) => {
+            const Icon = card.icon;
+            return (
+              <div key={card.title} className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${card.tone}`}>
+                    <Icon size={20} />
+                  </div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Branch</span>
+                </div>
+                <p className="mt-4 text-xs font-semibold text-slate-500">{card.title}</p>
+                <h3 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">{card.value}</h3>
+                <p className="mt-1.5 text-[11px] text-slate-400">{card.sub}</p>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* MANAGER DAILY OPERATIONAL QUEUE (Module 2) */}
+        {mgrQueue && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                  <Clock size={17} className="text-blue-600" /> Daily Operational Queue &amp; Service Age
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Expected arrivals: <strong>{mgrQueue.summary.expected_arrivals_count}</strong> · Occupied slots:{" "}
+                  <strong>{mgrQueue.summary.occupied_slots}</strong> · Waiting customer approval:{" "}
+                  <strong>{mgrQueue.summary.waiting_approval_count}</strong> · Ready for billing:{" "}
+                  <strong>{mgrQueue.summary.ready_for_billing_count}</strong>
+                </p>
+              </div>
+              <Link
+                href="/dashboard/appointments"
+                className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                Manage Arrivals →
+              </Link>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-3">
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-4">
+                <p className="text-xs font-bold text-slate-800">Expected Arrivals ({mgrQueue.expected_arrivals.length})</p>
+                <div className="mt-2.5 max-h-52 space-y-2 overflow-y-auto">
+                  {mgrQueue.expected_arrivals.length === 0 ? (
+                    <p className="text-[11px] text-slate-400">No pending arrivals.</p>
+                  ) : (
+                    mgrQueue.expected_arrivals.map((ea) => (
+                      <div key={ea.appointment_id} className="rounded-lg border border-slate-200 bg-white p-2.5 text-[11px]">
+                        <div className="flex justify-between font-bold text-slate-900">
+                          <span>{ea.customer_name}</span>
+                          <span className="text-blue-600">{ea.preferred_date}</span>
+                        </div>
+                        <p className="text-slate-500">{ea.vehicle_label}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-4">
+                <p className="text-xs font-bold text-slate-800">Active Workshop Queue ({mgrQueue.active_queue.length})</p>
+                <div className="mt-2.5 max-h-52 space-y-2 overflow-y-auto">
+                  {mgrQueue.active_queue.length === 0 ? (
+                    <p className="text-[11px] text-slate-400">No active vehicles in bays.</p>
+                  ) : (
+                    mgrQueue.active_queue.map((q) => (
+                      <div key={q.job_id} className="rounded-lg border border-slate-200 bg-white p-2.5 text-[11px]">
+                        <div className="flex items-center justify-between font-bold text-slate-900">
+                          <span>Job #{q.job_id} · {q.vehicle_label}</span>
+                          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] text-amber-700">
+                            Age: {q.service_age}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-slate-500">
+                          {q.status.replace(/_/g, " ")} · {q.tasks_completed}/{q.tasks_total} tasks done
+                        </p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-4">
+                <p className="text-xs font-bold text-slate-800">Mechanic Workload ({mgrQueue.mechanic_workload.length})</p>
+                <div className="mt-2.5 max-h-52 space-y-2 overflow-y-auto">
+                  {mgrQueue.mechanic_workload.length === 0 ? (
+                    <p className="text-[11px] text-slate-400">No mechanics assigned.</p>
+                  ) : (
+                    mgrQueue.mechanic_workload.map((mw) => (
+                      <div key={mw.mechanic_id} className="flex items-center justify-between rounded-lg border border-slate-200 bg-white p-2.5 text-[11px]">
+                        <span className="font-bold text-slate-900">{mw.mechanic_name}</span>
+                        <span className="text-slate-600">
+                          <strong className="text-blue-600">{mw.open_tasks}</strong> open /{" "}
+                          <strong className="text-emerald-600">{mw.completed_tasks}</strong> done
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex items-center justify-between border-b border-slate-100 p-5">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Recent Service Jobs</h3>
+                <p className="text-xs text-slate-400">Active jobs in your branch</p>
+              </div>
+              <Link href="/dashboard/jobs" className="text-xs font-bold text-blue-600 hover:text-blue-700">
+                Manage Jobs →
+              </Link>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {data.recent_jobs.length === 0 ? (
+                <p className="p-6 text-center text-xs text-slate-400">No service jobs recorded yet.</p>
+              ) : (
+                data.recent_jobs.map((j) => (
+                  <div key={j.id} className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-slate-50/70">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-slate-900">Job #{j.id} · {j.vehicle || `Vehicle #${j.id}`}</p>
+                      <p className="truncate text-[11px] text-slate-500">{j.customer ? `${j.customer} · ` : ""}{j.service || "General Maintenance"}</p>
+                    </div>
+                    <StatusBadge status={j.status} />
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex items-center justify-between border-b border-slate-100 p-5">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Recent Appointments</h3>
+                <p className="text-xs text-slate-400">Pending confirmations &amp; scheduled arrivals</p>
+              </div>
+              <Link href="/dashboard/appointments" className="text-xs font-bold text-blue-600 hover:text-blue-700">
+                Manage →
+              </Link>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {data.recent_appointments.length === 0 ? (
+                <p className="p-6 text-center text-xs text-slate-400">No appointments scheduled yet.</p>
+              ) : (
+                data.recent_appointments.map((a) => (
+                  <div key={a.id} className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-slate-50/70">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-slate-900">{a.customer || "Booking"} · {a.preferred_date}</p>
+                      <p className="truncate text-[11px] text-slate-500">{a.service_description}</p>
+                    </div>
+                    <StatusBadge status={a.status} />
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Customer / Mechanic view
-  if (!isExecutive || !ownerData) {
+  if (!isOwner || !ownerData) {
     const basicCards = isCustomer
       ? [
           { title: "My Vehicles", value: String(data.total_vehicles), sub: "Registered vehicles", icon: CarFront, tone: "bg-blue-50 text-blue-600" },
@@ -855,99 +1036,6 @@ function OverviewContent({
       </div>
 
       {/* ===================================================
-          MANAGER DAILY OPERATIONAL QUEUE (Module 2)
-         =================================================== */}
-      {mgrQueue && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-            <div>
-              <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <Clock size={17} className="text-blue-600" /> Daily Operational Queue &amp; Service Age
-              </h3>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Expected arrivals: <strong>{mgrQueue.summary.expected_arrivals_count}</strong> · Occupied slots:{" "}
-                <strong>{mgrQueue.summary.occupied_slots}</strong> · Waiting customer approval:{" "}
-                <strong>{mgrQueue.summary.waiting_approval_count}</strong> · Ready for billing:{" "}
-                <strong>{mgrQueue.summary.ready_for_billing_count}</strong>
-              </p>
-            </div>
-            <Link
-              href="/dashboard/appointments"
-              className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
-            >
-              Manage Arrivals →
-            </Link>
-          </div>
-
-          <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-3">
-            {/* Expected Arrivals */}
-            <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-4">
-              <p className="text-xs font-bold text-slate-800">Expected Arrivals ({mgrQueue.expected_arrivals.length})</p>
-              <div className="mt-2.5 space-y-2 max-h-52 overflow-y-auto">
-                {mgrQueue.expected_arrivals.length === 0 ? (
-                  <p className="text-[11px] text-slate-400">No pending arrivals.</p>
-                ) : (
-                  mgrQueue.expected_arrivals.map((ea) => (
-                    <div key={ea.appointment_id} className="rounded-lg border border-slate-200 bg-white p-2.5 text-[11px]">
-                      <div className="flex justify-between font-bold text-slate-900">
-                        <span>{ea.customer_name}</span>
-                        <span className="text-blue-600">{ea.preferred_date}</span>
-                      </div>
-                      <p className="text-slate-500">{ea.vehicle_label}</p>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-            {/* Active Workshop Slots with Service Age */}
-            <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-4">
-              <p className="text-xs font-bold text-slate-800">Active Workshop Queue ({mgrQueue.active_queue.length})</p>
-              <div className="mt-2.5 space-y-2 max-h-52 overflow-y-auto">
-                {mgrQueue.active_queue.length === 0 ? (
-                  <p className="text-[11px] text-slate-400">No active vehicles in bays.</p>
-                ) : (
-                  mgrQueue.active_queue.map((q) => (
-                    <div key={q.job_id} className="rounded-lg border border-slate-200 bg-white p-2.5 text-[11px]">
-                      <div className="flex items-center justify-between font-bold text-slate-900">
-                        <span>Job #{q.job_id} · {q.vehicle_label}</span>
-                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] text-amber-700">
-                          Age: {q.service_age}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-slate-500">
-                        {q.status.replace(/_/g, " ")} · {q.tasks_completed}/{q.tasks_total} tasks done
-                      </p>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-            {/* Mechanic Workload */}
-            <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-4">
-              <p className="text-xs font-bold text-slate-800">Mechanic Workload ({mgrQueue.mechanic_workload.length})</p>
-              <div className="mt-2.5 space-y-2 max-h-52 overflow-y-auto">
-                {mgrQueue.mechanic_workload.length === 0 ? (
-                  <p className="text-[11px] text-slate-400">No mechanics assigned.</p>
-                ) : (
-                  mgrQueue.mechanic_workload.map((mw) => (
-                    <div key={mw.mechanic_id} className="flex items-center justify-between rounded-lg border border-slate-200 bg-white p-2.5 text-[11px]">
-                      <span className="font-bold text-slate-900">{mw.mechanic_name}</span>
-                      <span className="text-slate-600">
-                        <strong className="text-blue-600">{mw.open_tasks}</strong> open /{" "}
-                        <strong className="text-emerald-600">{mw.completed_tasks}</strong> done
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ===================================================
           ROW 4: RECENT JOBS & APPOINTMENTS + QUICK LINKS
          =================================================== */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
@@ -955,11 +1043,11 @@ function OverviewContent({
           <div className="flex items-center justify-between border-b border-slate-100 p-5">
             <div>
               <h3 className="text-sm font-bold text-slate-900">Recent Service Jobs</h3>
-              <p className="text-xs text-slate-400">Live workflow state across your scope</p>
+              <p className="text-xs text-slate-400">Cross-branch summary (managed by Branch Managers)</p>
             </div>
-            <Link href="/dashboard/jobs" className="text-xs font-bold text-blue-600 hover:text-blue-700">
-              View All →
-            </Link>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase text-slate-500">
+              Oversight
+            </span>
           </div>
           <div className="divide-y divide-slate-100">
             {data.recent_jobs.length === 0 ? (
@@ -987,11 +1075,11 @@ function OverviewContent({
           <div className="flex items-center justify-between border-b border-slate-100 p-5">
             <div>
               <h3 className="text-sm font-bold text-slate-900">Recent Appointments</h3>
-              <p className="text-xs text-slate-400">Booking requests &amp; scheduled arrivals</p>
+              <p className="text-xs text-slate-400">Cross-branch booking activity (managed by Branch Managers)</p>
             </div>
-            <Link href="/dashboard/appointments" className="text-xs font-bold text-blue-600 hover:text-blue-700">
-              Manage →
-            </Link>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase text-slate-500">
+              Oversight
+            </span>
           </div>
           <div className="divide-y divide-slate-100">
             {data.recent_appointments.length === 0 ? (
@@ -1013,13 +1101,13 @@ function OverviewContent({
         </div>
       </div>
 
-      {/* Quick Actions Bar */}
+      {/* Quick Actions Bar (Owner oversight links) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: "Branches & Staff", desc: "Add workshops & assign managers", href: "/dashboard/branches", icon: Building2 },
-          { label: "Service Jobs & Tasks", desc: "Check-in, assign & approve extra work", href: "/dashboard/jobs", icon: CheckCircle2 },
-          { label: "Branch Inventory", desc: "Track parts, alerts & movements", href: "/dashboard/inventory", icon: Clock },
-          { label: "Billing & Invoices", desc: "Generate & finalize digital bills", href: "/dashboard/invoices", icon: Receipt },
+          { label: "Branches & Staff", desc: "Add workshops & appoint branch managers", href: "/dashboard/branches", icon: Building2 },
+          { label: "Branch Inventory", desc: "Monitor cross-branch stock & alerts", href: "/dashboard/inventory", icon: Clock },
+          { label: "Procurement Ledger", desc: "Review supplier spend & receipts", href: "/dashboard/procurement", icon: ShoppingBag },
+          { label: "Billing & Invoices", desc: "Inspect finalized branch revenue", href: "/dashboard/invoices", icon: Receipt },
         ].map((q) => {
           const Icon = q.icon;
           return (
@@ -1047,8 +1135,24 @@ function OverviewContent({
 export default function DashboardPage() {
   return (
     <DashboardShell
-      title="Super Owner Overview"
-      subtitle="Multi-branch executive analytics, vehicle inflow, forecasts & bounded AI insights"
+      title={(u) =>
+        u.role === "owner"
+          ? "Super Owner Overview"
+          : u.role === "manager"
+          ? "Branch Manager Overview"
+          : u.role === "customer"
+          ? "Customer Portal"
+          : "Mechanic Workspace"
+      }
+      subtitle={(u) =>
+        u.role === "owner"
+          ? "Multi-branch executive analytics, vehicle inflow, forecasts & bounded AI insights"
+          : u.role === "manager"
+          ? "Daily operational queue, expected arrivals, active bays & mechanic workload"
+          : u.role === "customer"
+          ? "Your vehicles, service bookings, live repair progress & digital invoices"
+          : "Assigned service jobs, task progress & branch parts status"
+      }
     >
       {({ user, selectedWorkshopId }) => (
         <OverviewContent user={user} selectedWorkshopId={selectedWorkshopId} />

@@ -138,7 +138,7 @@ def get_invoice(
 @router.post("/generate", response_model=InvoiceResponse, status_code=status.HTTP_201_CREATED)
 def generate_invoice_draft(
     data: InvoiceGenerateRequest,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     job = db.query(ServiceJob).filter(ServiceJob.id == data.job_id).first()
@@ -258,7 +258,7 @@ def generate_invoice_draft(
 def add_invoice_adjustment(
     invoice_id: int,
     data: InvoiceAdjustmentCreate,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     """
@@ -308,7 +308,7 @@ def add_invoice_adjustment(
 def update_invoice_draft(
     invoice_id: int,
     data: InvoiceUpdateDraft,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     inv = db.query(Invoice).filter(Invoice.id == invoice_id).first()
@@ -339,7 +339,7 @@ def update_invoice_draft(
 def add_invoice_adjustment(
     invoice_id: int,
     data: InvoiceAdjustmentCreate,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     """
@@ -389,7 +389,7 @@ def add_invoice_adjustment(
 def finalize_invoice(
     invoice_id: int,
     data: InvoiceFinalizeRequest,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     inv = (
@@ -448,7 +448,7 @@ def finalize_invoice(
 def add_invoice_adjustment(
     invoice_id: int,
     data: InvoiceAdjustmentCreate,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     """

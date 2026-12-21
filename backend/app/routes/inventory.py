@@ -82,7 +82,7 @@ def list_inventory(
 @router.post("", response_model=InventoryItemResponse, status_code=status.HTTP_201_CREATED)
 def create_inventory_item(
     data: InventoryItemCreate,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     verify_workshop_access(db, current_user, data.workshop_id)
@@ -135,7 +135,7 @@ def create_inventory_item(
 def update_inventory_item(
     item_id: int,
     data: InventoryItemUpdate,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER)),
     db: Session = Depends(get_db),
 ):
     item = db.query(InventoryItem).filter(InventoryItem.id == item_id).first()
@@ -201,7 +201,7 @@ def list_stock_movements(
 @router.post("/movements", response_model=StockMovementResponse, status_code=status.HTTP_201_CREATED)
 def record_stock_movement(
     data: StockMovementCreate,
-    current_user: User = Depends(require_roles(UserRole.OWNER, UserRole.MANAGER, UserRole.EMPLOYEE, UserRole.STAFF)),
+    current_user: User = Depends(require_roles(UserRole.MANAGER, UserRole.EMPLOYEE, UserRole.STAFF)),
     db: Session = Depends(get_db),
 ):
     # Idempotency check prevents duplicate deduction on double tap or retry
@@ -244,18 +244,30 @@ def record_stock_movement(
 
     m_type = MovementType(data.movement_type)
 
-    # Only Owner/Manager can make manual adjustments
-    if m_type == MovementType.ADJUSTMENT and current_user.role not in (UserRole.OWNER, UserRole.MANAGER):
-        raise HTTPException(status_code=403, detail="Only managers or owners may perform manual stock adjustments.")
+    # Only Branch Manager can make manual adjustments
+    if m_type == MovementType.ADJUSTMENT and current_user.role != UserRole.MANAGER:
+        raise HTTPException(status_code=403, detail="Only branch managers may perform manual stock adjustments.")
 
     if m_type == MovementType.ADJUSTMENT and not (data.reference_note and data.reference_note.strip()):
         raise HTTPException(status_code=400, detail="Manual stock adjustments require a reason/reference note.")
+
+    # Mechanics must link stock consumption/returns to an assigned job task
+    if current_user.role in (UserRole.EMPLOYEE, UserRole.STAFF) and not data.job_task_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Mechanics must link part usage to an assigned job task (job_task_id is required).",
+        )
 
     # Verify job_task belongs to the same branch (strict branch isolation!)
     if data.job_task_id:
         task = db.query(JobTask).filter(JobTask.id == data.job_task_id).first()
         if not task:
             raise HTTPException(status_code=404, detail="Job task not found.")
+        if current_user.role in (UserRole.EMPLOYEE, UserRole.STAFF) and task.mechanic_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Mechanics can only record part usage for tasks assigned to them.",
+            )
         job = db.query(ServiceJob).filter(ServiceJob.id == task.job_id).first()
         if not job or job.workshop_id != item.workshop_id:
             raise HTTPException(
