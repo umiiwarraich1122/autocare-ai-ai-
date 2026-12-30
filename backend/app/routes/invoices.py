@@ -15,6 +15,7 @@ from app.models.invoice import Invoice, InvoiceLine, InvoiceAdjustment, InvoiceS
 from app.models.notification import NotificationType
 from app.schemas.invoice import (
     InvoiceGenerateRequest,
+    InvoiceLineCreate,
     InvoiceUpdateDraft,
     InvoiceFinalizeRequest,
     InvoiceAdjustmentCreate,
@@ -116,6 +117,84 @@ def list_invoices(
 
     invoices = query.order_by(Invoice.created_at.desc()).all()
     return [_serialize_invoice(inv, db) for inv in invoices]
+
+
+@router.get("/by-job/{job_id}", response_model=InvoiceResponse)
+def get_invoice_by_job(
+    job_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    inv = db.query(Invoice).filter(Invoice.job_id == job_id).first()
+    if not inv:
+        raise HTTPException(status_code=404, detail="Bill not generated for this service job yet.")
+    if current_user.role == UserRole.CUSTOMER:
+        if inv.customer_id != current_user.id:
+            raise HTTPException(status_code=403, detail="Access denied to another customer's invoice.")
+    else:
+        verify_workshop_access(db, current_user, inv.workshop_id)
+    return _serialize_invoice(inv, db)
+
+
+@router.post("/by-job/{job_id}/extra-line", response_model=InvoiceResponse)
+def add_extra_bill_line(
+    job_id: int,
+    data: InvoiceLineCreate,
+    current_user: User = Depends(require_roles(UserRole.MANAGER, UserRole.EMPLOYEE, UserRole.STAFF)),
+    db: Session = Depends(get_db),
+):
+    job = db.query(ServiceJob).filter(ServiceJob.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Service job not found.")
+    verify_workshop_access(db, current_user, job.workshop_id)
+
+    veh = db.query(Vehicle).filter(Vehicle.id == job.vehicle_id).first()
+    if not veh:
+        raise HTTPException(status_code=404, detail="Vehicle not found.")
+
+    inv = db.query(Invoice).filter(Invoice.job_id == job.id).first()
+    if not inv:
+        now_utc = datetime.now(timezone.utc)
+        inv = Invoice(
+            invoice_number=f"INV-{job.workshop_id:02d}-{now_utc.strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}",
+            job_id=job.id,
+            workshop_id=job.workshop_id,
+            customer_id=veh.customer_id,
+            status=InvoiceStatus.FINALIZED if job.status in (JobStatus.COMPLETED, JobStatus.RELEASED) else InvoiceStatus.DRAFT,
+            discount_amount=Decimal("0.00"),
+            tax_rate=Decimal("0.00"),
+        )
+        db.add(inv)
+        db.flush()
+
+    total_p = (data.quantity * data.unit_price).quantize(Decimal("0.01"))
+    db.add(
+        InvoiceLine(
+            invoice_id=inv.id,
+            description=data.description.strip(),
+            line_type=InvoiceLineType(data.line_type),
+            quantity=data.quantity,
+            unit_price=data.unit_price,
+            total_price=total_p,
+            job_task_id=None,
+            inventory_item_id=None,
+        )
+    )
+    db.flush()
+    db.refresh(inv)
+    _recalculate_totals(inv)
+
+    log_audit_event(
+        db,
+        user_id=current_user.id,
+        action="EXTRA_BILL_LINE_ADDED",
+        entity_type="invoice",
+        entity_id=inv.id,
+        new_values={"job_id": job.id, "description": data.description.strip(), "total_price": str(total_p)},
+    )
+    db.commit()
+    db.refresh(inv)
+    return _serialize_invoice(inv, db)
 
 
 @router.get("/{invoice_id}", response_model=InvoiceResponse)

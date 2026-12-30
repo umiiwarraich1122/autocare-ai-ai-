@@ -342,7 +342,7 @@ export default function LoginForm() {
               { label: "Owner", email: "amna.owner@autocare.ai" },
               { label: "Manager", email: "manager.gujrat@autocare.ai" },
               { label: "Mechanic", email: "mechanic.gujrat@autocare.ai" },
-              { label: "Customer", email: "customer1@autocare.ai" },
+              { label: "Car Owner", email: "customer1@autocare.ai" },
             ].map((demo) => (
               <button
                 key={demo.email}

@@ -263,11 +263,14 @@ def record_stock_movement(
         task = db.query(JobTask).filter(JobTask.id == data.job_task_id).first()
         if not task:
             raise HTTPException(status_code=404, detail="Job task not found.")
-        if current_user.role in (UserRole.EMPLOYEE, UserRole.STAFF) and task.mechanic_id != current_user.id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Mechanics can only record part usage for tasks assigned to them.",
-            )
+        if current_user.role in (UserRole.EMPLOYEE, UserRole.STAFF):
+            if task.mechanic_id is not None and task.mechanic_id != current_user.id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Mechanics can only record part usage for tasks assigned to them.",
+                )
+            if task.mechanic_id is None:
+                task.mechanic_id = current_user.id
         job = db.query(ServiceJob).filter(ServiceJob.id == task.job_id).first()
         if not job or job.workshop_id != item.workshop_id:
             raise HTTPException(
@@ -304,6 +307,12 @@ def record_stock_movement(
     )
     db.add(movement)
     db.flush()
+
+    if data.job_task_id and m_type == MovementType.CONSUMPTION:
+        from app.routes.jobs import sync_job_invoice
+        job_for_part = db.query(ServiceJob).filter(ServiceJob.id == task.job_id).first()
+        if job_for_part:
+            sync_job_invoice(db, job_for_part, current_user.id)
 
     # Low-stock alert notification to branch manager/owner
     if new_qty <= item.reorder_threshold:

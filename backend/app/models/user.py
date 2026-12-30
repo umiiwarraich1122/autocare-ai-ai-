@@ -66,6 +66,11 @@ class User(Base):
         nullable=False
     )
 
+    display_password = Column(
+        String(100),
+        nullable=True
+    )
+
     # User role
     role = Column(
         Enum(UserRole, name="userrole"),

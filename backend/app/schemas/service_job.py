@@ -46,6 +46,20 @@ class JobTaskResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class WalkInCarCreate(BaseModel):
+    workshop_id: Optional[int] = None
+    car_name: str = Field(min_length=2, max_length=120)
+    model_year: Optional[int] = Field(default=None, ge=1950, le=2035)
+    registration_number: str = Field(min_length=2, max_length=40)
+    owner_name: str = Field(min_length=2, max_length=120)
+    owner_email: str = Field(min_length=5, max_length=150)
+    owner_password: str = Field(min_length=4, max_length=100)
+    owner_phone: Optional[str] = Field(default=None, max_length=30)
+    mechanic_id: int
+    tasks: List[str] = Field(min_length=1)
+    notes: Optional[str] = Field(default=None, max_length=1000)
+
+
 class ServiceJobCreate(BaseModel):
     appointment_id: Optional[int] = None
     vehicle_id: int
@@ -81,6 +95,9 @@ class ServiceJobResponse(BaseModel):
     customer_name: Optional[str] = None
     workshop_name: Optional[str] = None
     tasks: List[JobTaskResponse] = []
+    parts_used: List[dict] = []
+    invoice_id: Optional[int] = None
+    invoice_total: Optional[Decimal] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -113,3 +130,17 @@ class ServiceFeedbackResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class WalkInCarCreate(BaseModel):
+    workshop_id: Optional[int] = None
+    car_name: str = Field(min_length=2, max_length=120)
+    model_year: Optional[int] = Field(default=None, ge=1950, le=2035)
+    registration_number: str = Field(min_length=2, max_length=40)
+    owner_name: str = Field(min_length=2, max_length=120)
+    owner_email: str = Field(min_length=5, max_length=150)
+    owner_password: str = Field(min_length=4, max_length=100)
+    owner_phone: Optional[str] = Field(default=None, max_length=30)
+    mechanic_id: int
+    tasks: List[str] = Field(min_length=1)
+    notes: Optional[str] = Field(default=None, max_length=1000)

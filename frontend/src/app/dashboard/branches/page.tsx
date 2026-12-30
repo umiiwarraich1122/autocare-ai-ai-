@@ -11,17 +11,21 @@ import {
   Clock,
   Phone,
   Pencil,
+  Trash2,
 } from "lucide-react";
 
+import ConfirmDeleteModal from "@/components/dashboard/ConfirmDeleteModal";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import "./branches.css";
 
 import {
   createStaffAccount,
   createWorkshop,
+  deleteStaffAccount,
   fetchBranchStaff,
   updateStaffAccount,
   updateWorkshop,
+  formatBranchEmailPreview,
 } from "@/lib/api";
 
 import type { User, Workshop } from "@/types";
@@ -54,6 +58,9 @@ function BranchesContent({
   const [bCity, setBCity] = useState("");
   const [bAddress, setBAddress] = useState("");
   const [bPhone, setBPhone] = useState("");
+  const [bManagerName, setBManagerName] = useState("");
+  const [bEmail, setBEmail] = useState("");
+  const [bPassword, setBPassword] = useState("");
   const [bHours, setBHours] = useState(
     "Mon-Sat 09:00 AM - 07:00 PM"
   );
@@ -67,7 +74,9 @@ function BranchesContent({
   const [sName, setSName] = useState("");
   const [sEmail, setSEmail] = useState("");
   const [sPhone, setSPhone] = useState("");
-  const [sPassword, setSPassword] = useState("AutoCare@2026");
+  const [sPassword, setSPassword] = useState("");
+  const [deleteStaffTarget, setDeleteStaffTarget] = useState<User | null>(null);
+  const [deletingStaff, setDeletingStaff] = useState(false);
 
   const [sRole, setSRole] = useState<"manager" | "employee" | "staff">(
     "employee"
@@ -132,11 +141,14 @@ function BranchesContent({
           city: bCity,
           address: bAddress,
           phone: bPhone,
+          email: bEmail.trim() || undefined,
+          manager_name: bManagerName.trim() || undefined,
+          manager_password: bPassword || undefined,
           operating_hours: bHours,
         });
         setMsg({
           type: "ok",
-          text: `Branch '${created.name}' created successfully.`,
+          text: `Branch '${created.name}' created with Manager login (${created.manager_email || bEmail}).`,
         });
         setActiveBranchId(created.id);
       }
@@ -145,6 +157,9 @@ function BranchesContent({
       setBCity("");
       setBAddress("");
       setBPhone("");
+      setBManagerName("");
+      setBEmail("");
+      setBPassword("");
       setEditingBranchId(null);
       setShowBranchForm(false);
 
@@ -220,7 +235,7 @@ function BranchesContent({
       setSName("");
       setSEmail("");
       setSPhone("");
-      setSPassword("AutoCare@2026");
+      setSPassword("");
 
       setShowStaffForm(false);
       setActiveBranchId(targetBranchId);
@@ -375,6 +390,36 @@ function BranchesContent({
                 onChange={(e) => setBHours(e.target.value)}
               />
 
+              {!editingBranchId && (
+                <>
+                  <input
+                    placeholder="Manager Name (optional)"
+                    value={bManagerName}
+                    onChange={(e) => setBManagerName(e.target.value)}
+                  />
+                  <div className="flex flex-col gap-1">
+                    <input
+                      required
+                      type="text"
+                      placeholder="Manager Email Prefix (e.g. bilal)"
+                      value={bEmail}
+                      onChange={(e) => setBEmail(e.target.value)}
+                    />
+                    <span className="px-1 text-[11px] font-medium text-blue-700">
+                      Login: {formatBranchEmailPreview(bEmail || bManagerName || "name", bName, bCity, "manager")}
+                    </span>
+                  </div>
+                  <input
+                    required
+                    type="text"
+                    minLength={8}
+                    placeholder="Manager Password (min 8 chars)"
+                    value={bPassword}
+                    onChange={(e) => setBPassword(e.target.value)}
+                  />
+                </>
+              )}
+
               <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
 
                 <button
@@ -487,6 +532,19 @@ function BranchesContent({
                       {w.operating_hours || "Mon-Sat 9-7"}
                     </p>
 
+                    {(w.manager_email || w.email) && (
+                      <div className="mt-2 rounded-lg border border-blue-100 bg-blue-50/70 px-2.5 py-1.5 text-[11px] text-slate-700">
+                        <div className="truncate font-semibold">
+                          Manager Email: <span className="text-blue-700">{w.manager_email || w.email}</span>
+                        </div>
+                        {w.manager_password && (
+                          <div className="mt-0.5 font-semibold">
+                            Password: <span className="font-mono text-slate-900">{w.manager_password}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                   </div>
 
                 </div>
@@ -558,13 +616,29 @@ function BranchesContent({
                 onChange={(e) => setSName(e.target.value)}
               />
 
-              <input
-                required
-                type="email"
-                placeholder="Email"
-                value={sEmail}
-                onChange={(e) => setSEmail(e.target.value)}
-              />
+              <div className="flex flex-col gap-1">
+                <input
+                  required
+                  type="text"
+                  placeholder="Email Prefix (e.g. umair)"
+                  value={sEmail}
+                  onChange={(e) => setSEmail(e.target.value)}
+                />
+                <span className="px-1 text-[11px] font-medium text-blue-700">
+                  Login:{" "}
+                  {(() => {
+                    const targetWs = workshops.find(
+                      (w) => w.id === Number(sBranchId || activeBranchId)
+                    );
+                    return formatBranchEmailPreview(
+                      sEmail || sName || "name",
+                      targetWs?.name,
+                      targetWs?.city,
+                      sRole
+                    );
+                  })()}
+                </span>
+              </div>
 
               <input
                 required
@@ -678,7 +752,12 @@ function BranchesContent({
                       </td>
 
                       <td className="px-4 py-3 text-xs text-slate-500">
-                        {m.email}
+                        <div>{m.email}</div>
+                        {m.display_password && (
+                          <div className="mt-0.5 text-[11px] font-semibold text-slate-600">
+                            Password: <span className="font-mono text-slate-800">{m.display_password}</span>
+                          </div>
+                        )}
                       </td>
 
                       <td className="px-4 py-3 text-xs text-slate-500">
@@ -736,6 +815,17 @@ function BranchesContent({
                               {m.role === "manager" ? "Set Mechanic" : "Appoint Manager"}
                             </button>
                           )}
+                          {m.id !== user.id &&
+                            (user.role === "owner" || m.role !== "manager") && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteStaffTarget(m)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                              >
+                                <Trash2 size={11} />
+                                Delete
+                              </button>
+                            )}
                         </div>
 
                       </td>
@@ -755,6 +845,40 @@ function BranchesContent({
         </section>
 
       </div>
+
+      <ConfirmDeleteModal
+        open={deleteStaffTarget !== null}
+        title="Delete Staff Member?"
+        description={`Are you sure you want to permanently remove ${deleteStaffTarget?.full_name || "this staff member"} (${deleteStaffTarget?.email || ""})?`}
+        loading={deletingStaff}
+        onConfirm={async () => {
+          if (!deleteStaffTarget) return;
+          setDeletingStaff(true);
+          setMsg(null);
+          const target = deleteStaffTarget;
+          try {
+            await deleteStaffAccount(target.id);
+            setStaff((prev) => prev.filter((s) => s.id !== target.id));
+            setDeleteStaffTarget(null);
+            setMsg({
+              type: "ok",
+              text: `${target.full_name} deleted from branch staff.`,
+            });
+          } catch (err) {
+            setMsg({
+              type: "err",
+              text:
+                err instanceof Error
+                  ? err.message
+                  : "Failed to delete staff member.",
+            });
+            setDeleteStaffTarget(null);
+          } finally {
+            setDeletingStaff(false);
+          }
+        }}
+        onCancel={() => setDeleteStaffTarget(null)}
+      />
     </div>
   );
 }

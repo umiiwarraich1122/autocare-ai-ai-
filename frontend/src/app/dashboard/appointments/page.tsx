@@ -5,32 +5,31 @@ import {
   CalendarDays,
   CarFront,
   Check,
+  CheckCircle2,
   Plus,
+  Trash2,
   X,
   Wrench,
   Building2,
   Clock3,
-  ChevronRight,
-  PlusCircle,
 } from "lucide-react";
 
 import "./appointments.css";
+import ConfirmDeleteModal from "@/components/dashboard/ConfirmDeleteModal";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 
 import {
   createAppointment,
   createServiceJob,
-  createVehicle,
   decideAppointment,
+  deleteAppointment,
   fetchAppointments,
-  fetchBranchCustomers,
-  fetchVehicles,
+  fetchBranchStaff,
 } from "@/lib/api";
 
 import type {
   Appointment,
   User,
-  Vehicle,
   Workshop,
 } from "@/types";
 
@@ -43,29 +42,18 @@ function AppointmentsContent({
   workshops: Workshop[];
   selectedWorkshopId?: number;
 }) {
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [customers, setCustomers] = useState<
-    Array<{ id: number; full_name: string; email: string; phone: string }>
-  >([]);
-  const [selectedCustomerId, setSelectedCustomerId] = useState<number | "">("");
 
   const [msg, setMsg] = useState<{
     type: "ok" | "err";
     text: string;
   } | null>(null);
 
-  // Add Vehicle Form
-  const [showVForm, setShowVForm] = useState(false);
-  const [regNo, setRegNo] = useState("");
-  const [make, setMake] = useState("");
-  const [model, setModel] = useState("");
-  const [year, setYear] = useState("2022");
-
-  // Book Appointment Form
+  // Book Appointment Form (Customer only)
   const [showAForm, setShowAForm] = useState(false);
 
-  const [vehicleId, setVehicleId] = useState<number | "">("");
+  const [vehicleName, setVehicleName] = useState("");
+  const [vehicleNumber, setVehicleNumber] = useState("");
 
   const [branchId, setBranchId] = useState<number | "">(
     selectedWorkshopId || workshops[0]?.id || ""
@@ -76,60 +64,79 @@ function AppointmentsContent({
   );
 
   const [serviceDesc, setServiceDesc] = useState("");
-  const [bookingSource, setBookingSource] = useState<"walk_in" | "phone">("phone");
+  const [taskInputs, setTaskInputs] = useState<string[]>([""]);
 
   // Loading state
   const [loading, setLoading] = useState(true);
+  const [checkingInApptId, setCheckingInApptId] = useState<number | null>(null);
+  const [handoverAppt, setHandoverAppt] = useState<Appointment | null>(null);
+  const [branchStaff, setBranchStaff] = useState<User[]>([]);
+  const [selectedStaffId, setSelectedStaffId] = useState<number | "">("");
+  const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // --------------------------------
   // LOAD DATA
   // --------------------------------
 
-  const loadAll = async () => {
+  const loadAll = async (silent = false) => {
     try {
-      const [vList, aList] = await Promise.all([
-        fetchVehicles(),
-        fetchAppointments(selectedWorkshopId),
-      ]);
-
-      setVehicles(vList);
+      const aList = await fetchAppointments(selectedWorkshopId, silent);
       setAppointments(aList);
 
-      if (user.role === "manager") {
-        try {
-          const cList = await fetchBranchCustomers();
-          setCustomers(cList);
-          if (!selectedCustomerId && cList.length > 0) {
-            setSelectedCustomerId(cList[0].id);
+      if (user.role === "manager" && !silent) {
+        const wid = selectedWorkshopId || user.workshop_id;
+        if (wid) {
+          try {
+            const staffList = await fetchBranchStaff(wid);
+            const mechanics = staffList.filter(
+              (s) => s.is_active && (s.role === "employee" || s.role === "staff")
+            );
+            setBranchStaff(mechanics);
+            if (!selectedStaffId && mechanics.length > 0) {
+              setSelectedStaffId(mechanics[0].id);
+            }
+          } catch {
+            setBranchStaff([]);
           }
-        } catch {
-          setCustomers([]);
         }
-      }
-
-      if (!vehicleId && vList.length > 0) {
-        setVehicleId(vList[0].id);
       }
 
       if (!branchId && workshops.length > 0) {
         setBranchId(selectedWorkshopId || workshops[0].id);
       }
     } catch (err) {
-      setMsg({
-        type: "err",
-        text:
-          err instanceof Error
-            ? err.message
-            : "Failed to load appointment data.",
-      });
+      if (!silent) {
+        setMsg({
+          type: "err",
+          text:
+            err instanceof Error
+              ? err.message
+              : "Failed to load appointment data.",
+        });
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     if (user.role === "owner") return;
     loadAll();
+
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadAll(true);
+      }
+    }, 3000);
+
+    const onFocus = () => loadAll(true);
+    window.addEventListener("focus", onFocus);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedWorkshopId]);
@@ -148,73 +155,29 @@ function AppointmentsContent({
   }
 
   // --------------------------------
-  // ADD VEHICLE
-  // --------------------------------
-
-  const handleAddVehicle = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setMsg(null);
-
-    try {
-      if (user.role !== "customer" && !selectedCustomerId) {
-        setMsg({
-          type: "err",
-          text: "Please select a customer before registering a walk-in vehicle.",
-        });
-        return;
-      }
-
-      const v = await createVehicle({
-        registration_number: regNo,
-        make,
-        model,
-        year: year ? Number(year) : undefined,
-        customer_id:
-          user.role === "customer" ? undefined : Number(selectedCustomerId),
-      });
-
-      setMsg({
-        type: "ok",
-        text: `Vehicle ${v.registration_number} registered successfully.`,
-      });
-
-      setRegNo("");
-      setMake("");
-      setModel("");
-      setShowVForm(false);
-
-      await loadAll();
-
-      setVehicleId(v.id);
-    } catch (err) {
-      setMsg({
-        type: "err",
-        text:
-          err instanceof Error
-            ? err.message
-            : "Failed to register vehicle.",
-      });
-    }
-  };
-
-  // --------------------------------
   // BOOK APPOINTMENT
   // --------------------------------
 
   const handleBookAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!vehicleId || !branchId) return;
+    const trimmedCar = vehicleName.trim();
+    const trimmedNumber = vehicleNumber.trim();
+    if (!trimmedCar || !trimmedNumber || !branchId) return;
 
     setMsg(null);
 
+    const cleanTasks = taskInputs.map((t) => t.trim()).filter(Boolean);
+
     try {
       await createAppointment({
-        vehicle_id: Number(vehicleId),
+        vehicle_name: trimmedCar,
+        vehicle_number: trimmedNumber,
         workshop_id: Number(branchId),
         preferred_date: prefDate,
         service_description: serviceDesc,
-        source: user.role === "customer" ? "online" : bookingSource,
+        tasks: cleanTasks,
+        source: "online",
       });
 
       setMsg({
@@ -222,7 +185,10 @@ function AppointmentsContent({
         text: "Appointment submitted successfully.",
       });
 
+      setVehicleName("");
+      setVehicleNumber("");
       setServiceDesc("");
+      setTaskInputs([""]);
       setShowAForm(false);
 
       await loadAll();
@@ -243,7 +209,7 @@ function AppointmentsContent({
 
   const handleDecision = async (
     id: number,
-    status: "confirmed" | "rejected" | "cancelled"
+    status: "confirmed" | "rejected" | "cancelled" | "completed"
   ) => {
     setMsg(null);
 
@@ -256,9 +222,16 @@ function AppointmentsContent({
             : undefined,
       });
 
+      const statusText =
+        status === "confirmed"
+          ? "Appointment Booked"
+          : status === "completed"
+          ? "Complete"
+          : status;
+
       setMsg({
         type: "ok",
-        text: `Appointment #${id} marked as ${status}.`,
+        text: `Appointment #${id} marked as ${statusText}.`,
       });
 
       await loadAll();
@@ -273,32 +246,87 @@ function AppointmentsContent({
     }
   };
 
+  const handleConfirmDeleteAppointment = async () => {
+    if (deleteTargetId === null) return;
+    setDeleting(true);
+    setMsg(null);
+    const id = deleteTargetId;
+    try {
+      await deleteAppointment(id);
+      setAppointments((prev) => prev.filter((a) => a.id !== id));
+      setDeleteTargetId(null);
+      setMsg({
+        type: "ok",
+        text: `Appointment #${id} deleted.`,
+      });
+    } catch (err) {
+      setMsg({
+        type: "err",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Failed to delete appointment.",
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   // --------------------------------
   // CHECK-IN AND CREATE JOB
   // --------------------------------
 
-  const handleCheckInToJob = async (appt: Appointment) => {
+  const handleOpenHandover = async (appt: Appointment) => {
+    setHandoverAppt(appt);
+    if (branchStaff.length === 0) {
+      const wid = appt.workshop_id || selectedWorkshopId || user.workshop_id;
+      if (wid) {
+        try {
+          const staffList = await fetchBranchStaff(wid);
+          const mechanics = staffList.filter(
+            (s) => s.is_active && (s.role === "employee" || s.role === "staff")
+          );
+          setBranchStaff(mechanics);
+          if (mechanics.length > 0) setSelectedStaffId(mechanics[0].id);
+        } catch {
+          setBranchStaff([]);
+        }
+      }
+    }
+  };
+
+  const handleCheckInToJob = async (appt: Appointment, mechanicId?: number) => {
+    if (checkingInApptId === appt.id) return;
+    setCheckingInApptId(appt.id);
     setMsg(null);
 
     try {
+      const apptTasks =
+        appt.tasks && appt.tasks.length > 0
+          ? appt.tasks
+          : [appt.service_description];
+
       const job = await createServiceJob({
         appointment_id: appt.id,
         vehicle_id: appt.vehicle_id,
         workshop_id: appt.workshop_id,
         symptoms: appt.service_description,
-        tasks: [
-          {
-            description: appt.service_description,
-            estimated_cost: 2500,
-          },
-        ],
+        tasks: apptTasks.map((desc) => ({
+          description: desc,
+          mechanic_id: mechanicId,
+          estimated_cost: 2500,
+        })),
       });
 
+      const assignedMember = branchStaff.find((s) => s.id === mechanicId);
       setMsg({
         type: "ok",
-        text: `Service Job #${job.id} opened successfully.`,
+        text: assignedMember
+          ? `Service Job #${job.id} opened and handed over to ${assignedMember.full_name}.`
+          : `Service Job #${job.id} opened successfully.`,
       });
 
+      setHandoverAppt(null);
       await loadAll();
     } catch (err) {
       setMsg({
@@ -308,6 +336,8 @@ function AppointmentsContent({
             ? err.message
             : "Failed to open service job.",
       });
+    } finally {
+      setCheckingInApptId(null);
     }
   };
 
@@ -320,6 +350,9 @@ function AppointmentsContent({
       case "confirmed":
         return "ap-status-confirmed";
 
+      case "completed":
+        return "ap-status-completed";
+
       case "requested":
         return "ap-status-requested";
 
@@ -331,6 +364,31 @@ function AppointmentsContent({
 
       default:
         return "ap-status-default";
+    }
+  };
+
+  const getStatusLabel = (status: string) => {
+    switch (status.toLowerCase()) {
+      case "confirmed":
+        return "Appointment Booked";
+
+      case "completed":
+        return "Complete";
+
+      case "requested":
+        return "Requested";
+
+      case "rejected":
+        return "Rejected";
+
+      case "cancelled":
+        return "Cancelled";
+
+      case "rescheduled":
+        return "Rescheduled";
+
+      default:
+        return status;
     }
   };
 
@@ -360,385 +418,208 @@ function AppointmentsContent({
       )}
 
       {/* =================================
-          VEHICLE REGISTRY
+          BOOK APPOINTMENT (CUSTOMER ONLY)
       ================================= */}
 
-      <section className="ap-card">
+      {user.role === "customer" && (
+        <section className="ap-card">
 
-        {/* CARD HEADER */}
+          {/* CARD HEADER */}
 
-        <div className="ap-card-header">
+          <div className="ap-card-header">
 
-          <div className="ap-heading-content">
+            <div className="ap-heading-content">
 
-            <div className="ap-heading-icon ap-icon-blue">
-              <CarFront size={21} />
-            </div>
-
-            <div>
-              <div className="ap-title-row">
-                <h2>Vehicle Registry</h2>
-
-                <span className="ap-count-badge">
-                  {vehicles.length} Vehicles
-                </span>
+              <div className="ap-heading-icon ap-icon-blue">
+                <CarFront size={21} />
               </div>
 
-              <p>
-                Manage registered vehicles and create new appointments.
-              </p>
-            </div>
-
-          </div>
-
-          <div className="ap-header-actions">
-
-            <button
-              type="button"
-              onClick={() => {
-                setShowVForm(!showVForm);
-                setShowAForm(false);
-              }}
-              className="ap-btn ap-btn-secondary"
-            >
-              <PlusCircle size={17} />
-              Add Vehicle
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setShowAForm(!showAForm);
-                setShowVForm(false);
-              }}
-              className="ap-btn ap-btn-primary"
-            >
-              <Plus size={17} />
-              Book Appointment
-            </button>
-
-          </div>
-
-        </div>
-
-        {/* ADD VEHICLE FORM */}
-
-        {showVForm && (
-          <div className="ap-form-container">
-
-            <div className="ap-form-heading">
               <div>
-                <h3>Register New Vehicle</h3>
-                <p>Enter the vehicle details below.</p>
+                <div className="ap-title-row">
+                  <h2>Service Appointments</h2>
+                </div>
+
+                <p>
+                  Request a new service appointment by entering your car name and branch.
+                </p>
               </div>
+
+            </div>
+
+            <div className="ap-header-actions">
 
               <button
                 type="button"
-                onClick={() => setShowVForm(false)}
-                className="ap-close-btn"
+                onClick={() => setShowAForm(!showAForm)}
+                className="ap-btn ap-btn-primary"
               >
-                <X size={18} />
+                <Plus size={17} />
+                Book Appointment
               </button>
+
             </div>
 
-            <form onSubmit={handleAddVehicle} className="ap-form-grid">
-
-              {user.role !== "customer" && (
-                <div className="ap-field">
-                  <label>Vehicle Owner (Customer)</label>
-
-                  <select
-                    required
-                    value={selectedCustomerId}
-                    onChange={(e) =>
-                      setSelectedCustomerId(
-                        e.target.value ? Number(e.target.value) : ""
-                      )
-                    }
-                  >
-                    <option value="">Select Customer</option>
-                    {customers.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.full_name} ({c.email})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div className="ap-field">
-                <label>Registration Number</label>
-
-                <input
-                  required
-                  placeholder="e.g. LEA-2024-777"
-                  value={regNo}
-                  onChange={(e) => setRegNo(e.target.value)}
-                />
-              </div>
-
-              <div className="ap-field">
-                <label>Vehicle Make</label>
-
-                <input
-                  required
-                  placeholder="e.g. Toyota"
-                  value={make}
-                  onChange={(e) => setMake(e.target.value)}
-                />
-              </div>
-
-              <div className="ap-field">
-                <label>Vehicle Model</label>
-
-                <input
-                  required
-                  placeholder="e.g. Corolla"
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                />
-              </div>
-
-              <div className="ap-field">
-                <label>Manufacturing Year</label>
-
-                <input
-                  type="number"
-                  placeholder="e.g. 2022"
-                  value={year}
-                  onChange={(e) => setYear(e.target.value)}
-                />
-              </div>
-
-              <div className="ap-form-actions">
-
-                <button type="submit" className="ap-btn ap-btn-primary">
-                  <Check size={16} />
-                  Save Vehicle
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowVForm(false)}
-                  className="ap-btn ap-btn-light"
-                >
-                  Cancel
-                </button>
-
-              </div>
-
-            </form>
           </div>
-        )}
 
-        {/* BOOK APPOINTMENT FORM */}
+          {/* BOOK APPOINTMENT FORM */}
 
-        {showAForm && (
-          <div className="ap-form-container ap-booking-form">
+          {showAForm && (
+            <div className="ap-form-container ap-booking-form">
 
-            <div className="ap-form-heading">
-              <div>
-                <h3>Book New Appointment</h3>
-                <p>Provide booking details to schedule a service.</p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowAForm(false)}
-                className="ap-close-btn"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <form
-              onSubmit={handleBookAppointment}
-              className="ap-form-grid"
-            >
-
-              <div className="ap-field">
-                <label>Select Vehicle</label>
-
-                <select
-                  required
-                  value={vehicleId}
-                  onChange={(e) =>
-                    setVehicleId(
-                      e.target.value ? Number(e.target.value) : ""
-                    )
-                  }
-                >
-                  <option value="">Choose a vehicle</option>
-
-                  {vehicles.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.make} {v.model} ({v.registration_number})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="ap-field">
-                <label>Select Branch</label>
-
-                <select
-                  required
-                  value={branchId}
-                  onChange={(e) =>
-                    setBranchId(
-                      e.target.value ? Number(e.target.value) : ""
-                    )
-                  }
-                >
-                  <option value="">Choose a branch</option>
-
-                  {workshops.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="ap-field">
-                <label>Preferred Date</label>
-
-                <input
-                  required
-                  type="date"
-                  value={prefDate}
-                  onChange={(e) => setPrefDate(e.target.value)}
-                />
-              </div>
-
-              {user.role === "manager" && (
-                <div className="ap-field">
-                  <label>Booking Source</label>
-
-                  <select
-                    value={bookingSource}
-                    onChange={(e) =>
-                      setBookingSource(e.target.value as "walk_in" | "phone")
-                    }
-                  >
-                    <option value="phone">Phone Call</option>
-                    <option value="walk_in">Walk-In Customer</option>
-                  </select>
+              <div className="ap-form-heading">
+                <div>
+                  <h3>Book New Appointment</h3>
+                  <p>Provide booking details to schedule a service.</p>
                 </div>
-              )}
-
-              <div className="ap-field ap-field-full">
-                <label>Service Description</label>
-
-                <input
-                  required
-                  placeholder="Describe service or vehicle symptoms..."
-                  value={serviceDesc}
-                  onChange={(e) => setServiceDesc(e.target.value)}
-                />
-              </div>
-
-              <div className="ap-form-actions">
-
-                <button type="submit" className="ap-btn ap-btn-primary">
-                  <CalendarDays size={16} />
-                  Submit Booking
-                </button>
 
                 <button
                   type="button"
                   onClick={() => setShowAForm(false)}
-                  className="ap-btn ap-btn-light"
+                  className="ap-close-btn"
                 >
-                  Cancel
+                  <X size={18} />
                 </button>
-
               </div>
 
-            </form>
-          </div>
-        )}
+              <form
+                onSubmit={handleBookAppointment}
+                className="ap-form-grid"
+              >
 
-        {/* REGISTERED VEHICLES */}
+                <div className="ap-field">
+                  <label>Car Name</label>
 
-        <div className="ap-vehicle-section">
-
-          <div className="ap-subsection-heading">
-            <div>
-              <h3>Registered Vehicles</h3>
-              <p>Vehicles available for service booking.</p>
-            </div>
-          </div>
-
-          {loading ? (
-            <div className="ap-empty-state">
-              Loading vehicles...
-            </div>
-          ) : vehicles.length > 0 ? (
-
-            <div className="ap-vehicle-grid">
-
-              {vehicles.map((v) => (
-                <div key={v.id} className="ap-vehicle-card">
-
-                  <div className="ap-vehicle-icon">
-                    <CarFront size={23} />
-                  </div>
-
-                  <div className="ap-vehicle-details">
-
-                    <h4>
-                      {v.make} {v.model}
-                    </h4>
-
-                    <p>{v.registration_number}</p>
-
-                    <span>
-                      {v.year || "Year not specified"}
-                    </span>
-
-                  </div>
-
-                  <ChevronRight
-                    size={17}
-                    className="ap-vehicle-arrow"
+                  <input
+                    required
+                    placeholder="e.g. Honda Civic RS, Toyota Corolla Altis"
+                    value={vehicleName}
+                    onChange={(e) => setVehicleName(e.target.value)}
                   />
+                </div>
+
+                <div className="ap-field">
+                  <label>Car Number</label>
+
+                  <input
+                    required
+                    placeholder="e.g. LEA-2024-777"
+                    value={vehicleNumber}
+                    onChange={(e) => setVehicleNumber(e.target.value)}
+                  />
+                </div>
+
+                <div className="ap-field">
+                  <label>Select Branch</label>
+
+                  <select
+                    required
+                    value={branchId}
+                    onChange={(e) =>
+                      setBranchId(
+                        e.target.value ? Number(e.target.value) : ""
+                      )
+                    }
+                  >
+                    <option value="">Choose a branch</option>
+
+                    {workshops.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="ap-field">
+                  <label>Preferred Date</label>
+
+                  <input
+                    required
+                    type="date"
+                    value={prefDate}
+                    onChange={(e) => setPrefDate(e.target.value)}
+                  />
+                </div>
+
+                <div className="ap-field ap-field-full">
+                  <div className="flex items-center justify-between gap-2">
+                    <label>Tasks</label>
+                    <button
+                      type="button"
+                      onClick={() => setTaskInputs((prev) => [...prev, ""])}
+                      className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
+                    >
+                      <Plus size={12} />
+                      Add New Task
+                    </button>
+                  </div>
+
+                  <div className="mt-1.5 space-y-2">
+                    {taskInputs.map((taskVal, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <input
+                          placeholder={`Task ${idx + 1} (e.g. Oil Change, Brake Check)`}
+                          value={taskVal}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setTaskInputs((prev) =>
+                              prev.map((item, i) => (i === idx ? val : item))
+                            );
+                          }}
+                        />
+                        {taskInputs.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTaskInputs((prev) =>
+                                prev.filter((_, i) => i !== idx)
+                              )
+                            }
+                            className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-600 hover:bg-rose-100"
+                            aria-label="Remove task"
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="ap-field ap-field-full">
+                  <label>Service Description</label>
+
+                  <input
+                    required
+                    placeholder="Describe service or vehicle symptoms..."
+                    value={serviceDesc}
+                    onChange={(e) => setServiceDesc(e.target.value)}
+                  />
+                </div>
+
+                <div className="ap-form-actions">
+
+                  <button type="submit" className="ap-btn ap-btn-primary">
+                    <CalendarDays size={16} />
+                    Submit Booking
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowAForm(false)}
+                    className="ap-btn ap-btn-light"
+                  >
+                    Cancel
+                  </button>
 
                 </div>
-              ))}
 
+              </form>
             </div>
-
-          ) : (
-
-            <div className="ap-empty-state">
-
-              <div className="ap-empty-icon">
-                <CarFront size={25} />
-              </div>
-
-              <h4>No Vehicles Registered</h4>
-
-              <p>
-                Add your first vehicle to start booking appointments.
-              </p>
-
-              <button
-                type="button"
-                onClick={() => setShowVForm(true)}
-                className="ap-text-btn"
-              >
-                <Plus size={15} />
-                Register Vehicle
-              </button>
-
-            </div>
-
           )}
 
-        </div>
-
-      </section>
+        </section>
+      )}
 
       {/* =================================
           APPOINTMENTS QUEUE
@@ -876,8 +757,20 @@ function AppointmentsContent({
                     </td>
 
                     <td>
-                      <div className="ap-service-cell">
-                        {a.service_description}
+                      <div className="ap-service-cell space-y-1.5">
+                        {a.tasks && a.tasks.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {a.tasks.map((taskItem, idx) => (
+                              <span
+                                key={idx}
+                                className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 ring-1 ring-blue-200"
+                              >
+                                {idx + 1}. {taskItem}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <p>{a.service_description}</p>
                       </div>
                     </td>
 
@@ -888,7 +781,7 @@ function AppointmentsContent({
                         )}`}
                       >
                         <span className="ap-status-dot" />
-                        {a.status}
+                        {getStatusLabel(a.status)}
                       </span>
                     </td>
 
@@ -925,14 +818,30 @@ function AppointmentsContent({
 
                         {user.role === "manager" &&
                           a.status === "confirmed" && (
-                            <button
-                              type="button"
-                              onClick={() => handleCheckInToJob(a)}
-                              className="ap-action-checkin"
-                            >
-                              <Wrench size={13} />
-                              Check-In & Open Job
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleDecision(a.id, "completed")
+                                }
+                                className="ap-action-complete"
+                              >
+                                <CheckCircle2 size={13} />
+                                Complete Work
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={checkingInApptId === a.id}
+                                onClick={() => handleOpenHandover(a)}
+                                className="ap-action-checkin disabled:opacity-60"
+                              >
+                                <Wrench size={13} />
+                                {checkingInApptId === a.id
+                                  ? "Opening..."
+                                  : "Check-In & Open Job"}
+                              </button>
+                            </>
                           )}
 
                         {user.role === "customer" &&
@@ -947,6 +856,17 @@ function AppointmentsContent({
                               Cancel
                             </button>
                           )}
+
+                        {(user.role === "customer" || user.role === "manager") && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTargetId(a.id)}
+                            className="ap-action-reject"
+                          >
+                            <Trash2 size={13} />
+                            Delete
+                          </button>
+                        )}
 
                       </div>
 
@@ -974,6 +894,87 @@ function AppointmentsContent({
 
       </section>
 
+      <ConfirmDeleteModal
+        open={deleteTargetId !== null}
+        title="Delete Appointment?"
+        description={`Are you sure you want to permanently delete Appointment #${deleteTargetId}?`}
+        loading={deleting}
+        onConfirm={handleConfirmDeleteAppointment}
+        onCancel={() => setDeleteTargetId(null)}
+      />
+
+      {handoverAppt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px]">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  Handover Car to Branch Staff
+                </h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Select which branch staff / mechanic will receive{" "}
+                  <strong>{handoverAppt.vehicle_label || `Appointment #${handoverAppt.id}`}</strong>.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHandoverAppt(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                aria-label="Close"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="mt-4">
+              <label className="mb-1.5 block text-xs font-bold text-slate-700">
+                Branch Staff / Mechanic
+              </label>
+              <select
+                value={selectedStaffId}
+                onChange={(e) =>
+                  setSelectedStaffId(e.target.value ? Number(e.target.value) : "")
+                }
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
+              >
+                <option value="">Any Branch Mechanic (Unassigned)</option>
+                {branchStaff.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.full_name} ({s.role === "employee" ? "Mechanic" : "Branch Staff"})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setHandoverAppt(null)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={checkingInApptId === handoverAppt.id}
+                onClick={() =>
+                  handleCheckInToJob(
+                    handoverAppt,
+                    selectedStaffId ? Number(selectedStaffId) : undefined
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60"
+              >
+                <Wrench size={14} />
+                {checkingInApptId === handoverAppt.id
+                  ? "Handing Over..."
+                  : "Confirm Handover"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
@@ -983,12 +984,12 @@ export default function AppointmentsPage() {
     <DashboardShell
       title={(u) =>
         u.role === "customer"
-          ? "My Vehicles & Bookings"
+          ? "My Bookings"
           : "Appointments & Check-In"
       }
       subtitle={(u) =>
         u.role === "customer"
-          ? "Register your vehicles, request service appointments & track booking status"
+          ? "Request service appointments & track booking status"
           : "Review booking requests, walk-in vehicles, confirmations & job check-in"
       }
     >

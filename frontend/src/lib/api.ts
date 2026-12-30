@@ -86,58 +86,69 @@ function extractErrorMessage(data: unknown, fallback = "Request failed. Please t
 
 async function apiFetch<T>(
   path: string,
-  options: RequestInit = {},
+  options: RequestInit & { silent?: boolean } = {},
   retry = true
 ): Promise<T> {
+  const { silent, ...fetchOptions } = options;
   const token = getAccessToken();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    ...(options.headers as Record<string, string> | undefined),
+    ...(fetchOptions.headers as Record<string, string> | undefined),
   };
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  if (typeof window !== "undefined" && !silent) {
+    window.dispatchEvent(new CustomEvent("autocare:busy", { detail: 1 }));
+  }
 
-  if (res.status === 401 && retry) {
-    const refresh = getRefreshToken();
-    if (refresh) {
-      const refRes = await fetch(`${API_URL}/auth/refresh`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refresh_token: refresh }),
-      });
-      if (refRes.ok) {
-        const refData = (await refRes.json()) as { access_token: string };
-        if (localStorage.getItem("refresh_token")) {
-          localStorage.setItem("access_token", refData.access_token);
-        } else {
-          sessionStorage.setItem("access_token", refData.access_token);
+  try {
+    const res = await fetch(`${API_URL}${path}`, {
+      ...fetchOptions,
+      headers,
+    });
+
+    if (res.status === 401 && retry) {
+      const refresh = getRefreshToken();
+      if (refresh) {
+        const refRes = await fetch(`${API_URL}/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: refresh }),
+        });
+        if (refRes.ok) {
+          const refData = (await refRes.json()) as { access_token: string };
+          if (localStorage.getItem("refresh_token")) {
+            localStorage.setItem("access_token", refData.access_token);
+          } else {
+            sessionStorage.setItem("access_token", refData.access_token);
+          }
+          return apiFetch<T>(path, options, false);
         }
-        return apiFetch<T>(path, options, false);
       }
     }
-  }
 
-  let data: unknown = null;
-  const text = await res.text();
-  if (text) {
-    try {
-      data = JSON.parse(text);
-    } catch {
-      data = { detail: text };
+    let data: unknown = null;
+    const text = await res.text();
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = { detail: text };
+      }
+    }
+
+    if (!res.ok) {
+      throw new Error(extractErrorMessage(data, `Error ${res.status}`));
+    }
+
+    return data as T;
+  } finally {
+    if (typeof window !== "undefined" && !silent) {
+      window.dispatchEvent(new CustomEvent("autocare:busy", { detail: -1 }));
     }
   }
-
-  if (!res.ok) {
-    throw new Error(extractErrorMessage(data, `Error ${res.status}`));
-  }
-
-  return data as T;
 }
 
 // ==========================================
@@ -197,9 +208,12 @@ export async function confirmPasswordReset(token: string, new_password: string):
 // ==========================================
 // DASHBOARD & AUDIT
 // ==========================================
-export async function fetchDashboardOverview(workshopId?: number): Promise<DashboardOverview> {
+export async function fetchDashboardOverview(
+  workshopId?: number,
+  silent = false
+): Promise<DashboardOverview> {
   const q = workshopId ? `?workshop_id=${workshopId}` : "";
-  return apiFetch<DashboardOverview>(`/dashboard/overview${q}`);
+  return apiFetch<DashboardOverview>(`/dashboard/overview${q}`, { silent });
 }
 
 export async function fetchOwnerAnalytics(
@@ -284,6 +298,8 @@ export async function createWorkshop(payload: {
   state?: string;
   phone?: string;
   email?: string;
+  manager_name?: string;
+  manager_password?: string;
   operating_hours?: string;
 }): Promise<Workshop> {
   return apiFetch<Workshop>("/workshops", {
@@ -330,6 +346,12 @@ export async function updateStaffAccount(
   });
 }
 
+export async function deleteStaffAccount(userId: number): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>(`/workshops/staff/${userId}`, {
+    method: "DELETE",
+  });
+}
+
 // ==========================================
 // VEHICLES & APPOINTMENTS
 // ==========================================
@@ -357,17 +379,24 @@ export async function createVehicle(payload: {
   });
 }
 
-export async function fetchAppointments(workshopId?: number): Promise<Appointment[]> {
+export async function fetchAppointments(
+  workshopId?: number,
+  silent = false
+): Promise<Appointment[]> {
   const q = workshopId ? `?workshop_id=${workshopId}` : "";
-  return apiFetch<Appointment[]>(`/appointments${q}`);
+  return apiFetch<Appointment[]>(`/appointments${q}`, { silent });
 }
 
 export async function createAppointment(payload: {
-  vehicle_id: number;
+  vehicle_id?: number;
+  vehicle_name?: string;
+  vehicle_number?: string;
+  customer_id?: number;
   workshop_id: number;
   preferred_date: string;
   preferred_time?: string;
   service_description: string;
+  tasks?: string[];
   source?: string;
 }): Promise<Appointment> {
   return apiFetch<Appointment>("/appointments", {
@@ -379,7 +408,7 @@ export async function createAppointment(payload: {
 export async function decideAppointment(
   appointmentId: number,
   payload: {
-    status: "confirmed" | "rescheduled" | "rejected" | "cancelled";
+    status: "confirmed" | "rescheduled" | "rejected" | "cancelled" | "completed";
     manager_notes?: string;
     rejection_reason?: string;
     rescheduled_date?: string;
@@ -391,12 +420,21 @@ export async function decideAppointment(
   });
 }
 
+export async function deleteAppointment(appointmentId: number): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>(`/appointments/${appointmentId}`, {
+    method: "DELETE",
+  });
+}
+
 // ==========================================
 // SERVICE JOBS & TASKS
 // ==========================================
-export async function fetchServiceJobs(workshopId?: number): Promise<ServiceJob[]> {
+export async function fetchServiceJobs(
+  workshopId?: number,
+  silent = false
+): Promise<ServiceJob[]> {
   const q = workshopId ? `?workshop_id=${workshopId}` : "";
-  return apiFetch<ServiceJob[]>(`/jobs${q}`);
+  return apiFetch<ServiceJob[]>(`/jobs${q}`, { silent });
 }
 
 export async function createServiceJob(payload: {
@@ -425,6 +463,12 @@ export async function updateServiceJobStatus(
   return apiFetch<ServiceJob>(`/jobs/${jobId}/status`, {
     method: "PATCH",
     body: JSON.stringify({ status, reason }),
+  });
+}
+
+export async function deleteServiceJob(jobId: number): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>(`/jobs/${jobId}`, {
+    method: "DELETE",
   });
 }
 
@@ -473,12 +517,16 @@ export async function approveAdditionalTask(
 // ==========================================
 // INVENTORY & PROCUREMENT
 // ==========================================
-export async function fetchInventory(workshopId?: number, lowStockOnly = false): Promise<InventoryItem[]> {
+export async function fetchInventory(
+  workshopId?: number,
+  lowStockOnly = false,
+  silent = false
+): Promise<InventoryItem[]> {
   const params = new URLSearchParams();
   if (workshopId) params.set("workshop_id", String(workshopId));
   if (lowStockOnly) params.set("low_stock_only", "true");
   const q = params.toString() ? `?${params.toString()}` : "";
-  return apiFetch<InventoryItem[]>(`/inventory${q}`);
+  return apiFetch<InventoryItem[]>(`/inventory${q}`, { silent });
 }
 
 export async function createInventoryItem(payload: {
@@ -513,9 +561,12 @@ export async function recordStockMovement(payload: {
   });
 }
 
-export async function fetchStockMovements(workshopId?: number): Promise<StockMovement[]> {
+export async function fetchStockMovements(
+  workshopId?: number,
+  silent = false
+): Promise<StockMovement[]> {
   const q = workshopId ? `?workshop_id=${workshopId}` : "";
-  return apiFetch<StockMovement[]>(`/inventory/movements${q}`);
+  return apiFetch<StockMovement[]>(`/inventory/movements${q}`, { silent });
 }
 
 export async function fetchSuppliers(workshopId?: number): Promise<Supplier[]> {
@@ -573,6 +624,25 @@ export async function fetchInvoices(workshopId?: number): Promise<Invoice[]> {
   return apiFetch<Invoice[]>(`/invoices${q}`);
 }
 
+export async function fetchInvoiceByJob(jobId: number): Promise<Invoice> {
+  return apiFetch<Invoice>(`/invoices/by-job/${jobId}`);
+}
+
+export async function addExtraBillLine(
+  jobId: number,
+  payload: {
+    description: string;
+    line_type: "service" | "part" | "labor";
+    quantity: number;
+    unit_price: number;
+  }
+): Promise<Invoice> {
+  return apiFetch<Invoice>(`/invoices/by-job/${jobId}/extra-line`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function generateInvoiceDraft(payload: {
   job_id: number;
   discount_amount?: number;
@@ -592,8 +662,8 @@ export async function finalizeInvoice(invoiceId: number): Promise<Invoice> {
   });
 }
 
-export async function fetchNotifications(): Promise<NotificationItem[]> {
-  return apiFetch<NotificationItem[]>("/notifications");
+export async function fetchNotifications(silent = false): Promise<NotificationItem[]> {
+  return apiFetch<NotificationItem[]>("/notifications", { silent });
 }
 
 export async function markAllNotificationsRead(): Promise<{ message: string }> {
@@ -633,9 +703,12 @@ export async function retryOutboxMessage(outboxId: number): Promise<MessageOutbo
 // ==========================================
 // MODULE 2 & 4 ENHANCEMENTS
 // ==========================================
-export async function fetchManagerQueue(workshopId?: number): Promise<ManagerOperationalQueue> {
+export async function fetchManagerQueue(
+  workshopId?: number,
+  silent = false
+): Promise<ManagerOperationalQueue> {
   const q = workshopId ? `?workshop_id=${workshopId}` : "";
-  return apiFetch<ManagerOperationalQueue>(`/dashboard/manager-queue${q}`);
+  return apiFetch<ManagerOperationalQueue>(`/dashboard/manager-queue${q}`, { silent });
 }
 
 export async function uploadProcurementReceipt(orderId: number, file: File): Promise<ProcurementOrder> {
@@ -681,9 +754,69 @@ export async function createInvoiceAdjustment(
   });
 }
 
-export async function fetchServiceFeedback(workshopId?: number): Promise<ServiceFeedback[]> {
+export async function fetchServiceFeedback(
+  workshopId?: number,
+  silent = false
+): Promise<ServiceFeedback[]> {
   const q = workshopId ? `?workshop_id=${workshopId}` : "";
-  return apiFetch<ServiceFeedback[]>(`/jobs/feedback/list${q}`);
+  return apiFetch<ServiceFeedback[]>(`/jobs/feedback/list${q}`, { silent });
+}
+
+export async function triggerSupabaseSync(): Promise<{
+  synced: boolean;
+  status?: string;
+  detail?: string;
+  rows_synced?: number;
+  reason?: string;
+}> {
+  return apiFetch("/api/sync/supabase", { method: "POST" });
+}
+
+export function formatBranchEmailPreview(
+  rawInput: string,
+  branchName?: string | null,
+  branchCity?: string | null,
+  role: "manager" | "employee" | "staff" | "customer" = "customer"
+): string {
+  const name = (branchName || "").trim();
+  const city = (branchCity || "").trim();
+  const raw = name.toLowerCase().startsWith("autocare") && city ? city : name || city || "branch";
+  const firstWord = raw.split(/\s+/)[0] || raw;
+  const bslug = firstWord.toLowerCase().replace(/[^a-z0-9]/g, "") || "branch";
+
+  let local = (rawInput || "").trim().toLowerCase();
+  if (local.includes("@")) {
+    local = local.split("@")[0];
+  }
+  for (const suffix of [`.manager.${bslug}`, `.manger.${bslug}`, `.${bslug}`]) {
+    if (local.endsWith(suffix)) {
+      local = local.slice(0, -suffix.length);
+      break;
+    }
+  }
+  local = local.replace(/[^a-z0-9._-]/g, "").replace(/^[._-]+|[._-]+$/g, "") || "name";
+  return role === "manager"
+    ? `${local}.manager.${bslug}@gmail.com`
+    : `${local}.${bslug}@gmail.com`;
+}
+
+export async function createWalkInCarJob(payload: {
+  workshop_id?: number;
+  car_name: string;
+  model_year?: number;
+  registration_number: string;
+  owner_name: string;
+  owner_email: string;
+  owner_password: string;
+  owner_phone?: string;
+  mechanic_id: number;
+  tasks: string[];
+  notes?: string;
+}): Promise<ServiceJob> {
+  return apiFetch<ServiceJob>("/jobs/walk-in", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function submitServiceFeedback(

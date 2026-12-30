@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -47,3 +48,33 @@ def decode_token(token: str) -> Optional[dict]:
         return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
     except JWTError:
         return None
+
+
+def get_branch_slug(branch_name: Optional[str], branch_city: Optional[str] = None, fallback_id: int = 1) -> str:
+    name = (branch_name or "").strip()
+    city = (branch_city or "").strip()
+    raw = city if (name.lower().startswith("autocare") and city) else (name or city or f"branch{fallback_id}")
+    first_word = raw.split()[0] if raw.split() else raw
+    slug = re.sub(r"[^a-z0-9]", "", first_word.lower())
+    return slug or f"branch{fallback_id}"
+
+
+def format_branch_email(
+    raw_input: str,
+    branch_name: Optional[str],
+    branch_city: Optional[str],
+    role: str,
+    fallback_id: int = 1,
+) -> str:
+    bslug = get_branch_slug(branch_name, branch_city, fallback_id)
+    local = (raw_input or "").strip().lower()
+    if "@" in local:
+        local = local.split("@", 1)[0]
+    for suffix in (f".manager.{bslug}", f".manger.{bslug}", f".{bslug}"):
+        if local.endswith(suffix):
+            local = local[: -len(suffix)]
+            break
+    local = re.sub(r"[^a-z0-9._-]", "", local).strip("._-") or "user"
+    if role == "manager":
+        return f"{local}.manager.{bslug}@gmail.com"
+    return f"{local}.{bslug}@gmail.com"

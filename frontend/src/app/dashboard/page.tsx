@@ -25,13 +25,23 @@ import {
   DatabaseBackup,
   Printer,
   Trophy,
+  ChevronDown,
+  ChevronRight,
+  MessageSquare,
+  X,
 } from "lucide-react";
 
+import ConfirmDeleteModal from "@/components/dashboard/ConfirmDeleteModal";
 import DashboardShell from "@/components/dashboard/DashboardShell";
+import JobBillModal from "@/components/dashboard/JobBillModal";
 import {
+  approveAdditionalTask,
+  deleteAppointment,
+  deleteServiceJob,
   downloadBranchSummaryCsv,
   downloadOwnerBackupSnapshot,
   fetchDashboardOverview,
+  fetchInvoiceByJob,
   fetchManagerQueue,
   fetchOwnerAnalytics,
   queryAnalyticsAssistant,
@@ -39,6 +49,7 @@ import {
 import type {
   AssistantQueryResponse,
   DashboardOverview,
+  Invoice,
   ManagerOperationalQueue,
   OwnerAnalyticsResponse,
   User,
@@ -66,6 +77,11 @@ function StatusBadge({ status }: { status: string }) {
     rejected: "bg-rose-50 text-rose-700 border-rose-200",
     cancelled: "bg-slate-100 text-slate-600 border-slate-200",
   };
+  const labels: Record<string, string> = {
+    confirmed: "Appointment Booked",
+    completed: "Complete Work",
+    waiting_approval: "New Work",
+  };
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold capitalize ${
@@ -73,7 +89,7 @@ function StatusBadge({ status }: { status: string }) {
       }`}
     >
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
-      {status.replace(/_/g, " ")}
+      {labels[status] || status.replace(/_/g, " ")}
     </span>
   );
 }
@@ -97,8 +113,77 @@ function OverviewContent({
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
   const [backingUp, setBackingUp] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    kind: "job" | "appointment";
+    id: number;
+    label: string;
+  } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [billModalInv, setBillModalInv] = useState<Invoice | null>(null);
+  const [billLoading, setBillLoading] = useState(false);
+  const [billError, setBillError] = useState("");
+  const [expandedJobIds, setExpandedJobIds] = useState<Record<number, boolean>>({});
+
+  const toggleJobExpand = (jobId: number) => {
+    setExpandedJobIds((prev) => ({ ...prev, [jobId]: !prev[jobId] }));
+  };
+
+  const handleOpenBill = async (jobId: number) => {
+    setBillError("");
+    setBillLoading(true);
+    try {
+      const inv = await fetchInvoiceByJob(jobId);
+      setBillModalInv(inv);
+    } catch (err) {
+      setBillError(err instanceof Error ? err.message : "Failed to load bill.");
+    } finally {
+      setBillLoading(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setError("");
+    try {
+      if (deleteTarget.kind === "job") {
+        await deleteServiceJob(deleteTarget.id);
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                recent_jobs: prev.recent_jobs.filter((j) => j.id !== deleteTarget.id),
+              }
+            : prev
+        );
+      } else {
+        await deleteAppointment(deleteTarget.id);
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                recent_appointments: prev.recent_appointments.filter(
+                  (a) => a.id !== deleteTarget.id
+                ),
+              }
+            : prev
+        );
+      }
+      setDeleteTarget(null);
+      fetchDashboardOverview(selectedWorkshopId).then(setData).catch(() => {});
+      if (isManager) {
+        fetchManagerQueue(selectedWorkshopId).then(setMgrQueue).catch(() => {});
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete item.");
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   // Bounded Owner Analytics Assistant state
+  const [chatOpen, setChatOpen] = useState(false);
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
   const [assistantReply, setAssistantReply] = useState<AssistantQueryResponse | null>(null);
@@ -136,8 +221,29 @@ function OverviewContent({
         if (active) setLoading(false);
       });
 
+    const refreshSilently = () => {
+      if (!active || document.visibilityState !== "visible") return;
+      fetchDashboardOverview(selectedWorkshopId, true)
+        .then((res) => {
+          if (active) setData(res);
+        })
+        .catch(() => {});
+      if (isManager) {
+        fetchManagerQueue(selectedWorkshopId, true)
+          .then((res) => {
+            if (active) setMgrQueue(res);
+          })
+          .catch(() => {});
+      }
+    };
+
+    const timer = setInterval(refreshSilently, 3000);
+    window.addEventListener("focus", refreshSilently);
+
     return () => {
       active = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", refreshSilently);
     };
   }, [selectedWorkshopId, period, serviceCategory, isOwner, isManager]);
 
@@ -343,7 +449,35 @@ function OverviewContent({
                       <p className="truncate text-xs font-bold text-slate-900">Job #{j.id} · {j.vehicle || `Vehicle #${j.id}`}</p>
                       <p className="truncate text-[11px] text-slate-500">{j.customer ? `${j.customer} · ` : ""}{j.service || "General Maintenance"}</p>
                     </div>
-                    <StatusBadge status={j.status} />
+                    <div className="flex items-center gap-2">
+                      <StatusBadge status={j.status} />
+                      {(j.status === "completed" ||
+                        j.status === "released" ||
+                        j.invoice_id ||
+                        (j.tasks && j.tasks.some((t) => t.status === "completed")) ||
+                        (j.parts_used && j.parts_used.length > 0)) && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenBill(j.id)}
+                          className="rounded-md bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-700"
+                        >
+                          Bill{j.invoice_total ? ` · PKR ${Number(j.invoice_total).toLocaleString()}` : ""}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDeleteTarget({
+                            kind: "job",
+                            id: j.id,
+                            label: `Job #${j.id}`,
+                          })
+                        }
+                        className="rounded-md bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-100"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 ))
               )}
@@ -370,13 +504,46 @@ function OverviewContent({
                       <p className="truncate text-xs font-bold text-slate-900">{a.customer || "Booking"} · {a.preferred_date}</p>
                       <p className="truncate text-[11px] text-slate-500">{a.service_description}</p>
                     </div>
-                    <StatusBadge status={a.status} />
+                    <div className="flex items-center gap-2">
+                      <StatusBadge status={a.status} />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDeleteTarget({
+                            kind: "appointment",
+                            id: a.id,
+                            label: `Appointment #${a.id}`,
+                          })
+                        }
+                        className="rounded-md bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-100"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 ))
               )}
             </div>
           </div>
         </div>
+
+        <ConfirmDeleteModal
+          open={deleteTarget !== null}
+          title={deleteTarget?.kind === "job" ? "Delete Service Job?" : "Delete Appointment?"}
+          description={`Are you sure you want to permanently delete ${deleteTarget?.label || "this item"}?`}
+          loading={deleting}
+          onConfirm={handleConfirmDelete}
+          onCancel={() => setDeleteTarget(null)}
+        />
+        <JobBillModal
+          invoice={billModalInv}
+          loading={billLoading}
+          error={billError}
+          onClose={() => {
+            setBillModalInv(null);
+            setBillError("");
+          }}
+        />
       </div>
     );
   }
@@ -433,15 +600,168 @@ function OverviewContent({
               {data.recent_jobs.length === 0 ? (
                 <p className="p-6 text-center text-xs text-slate-400">No service jobs recorded yet.</p>
               ) : (
-                data.recent_jobs.map((j) => (
-                  <div key={j.id} className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-slate-50/70">
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-slate-900">Job #{j.id} · {j.vehicle || `Vehicle #${j.id}`}</p>
-                      <p className="truncate text-[11px] text-slate-500">{j.service || "General Maintenance"}</p>
+                data.recent_jobs.map((j) => {
+                  const pendingNewWork = j.pending_additional_tasks || [];
+                  const badgeStatus = pendingNewWork.length > 0 ? "waiting_approval" : j.status;
+                  const isExpanded = !!expandedJobIds[j.id];
+                  const hasTasks = !!(j.tasks && j.tasks.length > 0);
+                  return (
+                    <div key={j.id} className="px-5 py-3.5 hover:bg-slate-50/70">
+                      <div
+                        onClick={() => {
+                          if (isCustomer && hasTasks) toggleJobExpand(j.id);
+                        }}
+                        className={`flex items-center justify-between gap-3 ${
+                          isCustomer && hasTasks ? "cursor-pointer select-none" : ""
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          {isCustomer && hasTasks && (
+                            <span className="text-slate-400">
+                              {isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold text-slate-900">
+                              Job #{j.id} · {j.vehicle || `Vehicle #${j.id}`}
+                            </p>
+                            <p className="truncate text-[11px] text-slate-500">
+                              {j.service || "General Maintenance"}
+                              {isCustomer && hasTasks && (
+                                <span className="ml-2 font-semibold text-blue-600">
+                                  · {j.tasks!.length} Task{j.tasks!.length > 1 ? "s" : ""} (Click to {isExpanded ? "hide" : "view"})
+                                </span>
+                              )}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                          <StatusBadge status={badgeStatus} />
+                          {(j.status === "completed" ||
+                            j.status === "released" ||
+                            j.invoice_id ||
+                            (j.tasks && j.tasks.some((t) => t.status === "completed")) ||
+                            (j.parts_used && j.parts_used.length > 0)) && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenBill(j.id)}
+                              className="rounded-md bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-700"
+                            >
+                              Bill{j.invoice_total ? ` · PKR ${Number(j.invoice_total).toLocaleString()}` : ""}
+                            </button>
+                          )}
+                          {!isCustomer && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDeleteTarget({
+                                  kind: "job",
+                                  id: j.id,
+                                  label: `Job #${j.id}`,
+                                })
+                              }
+                              className="rounded-md bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-100"
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {isCustomer && isExpanded && j.tasks && j.tasks.length > 0 && (
+                        <div className="mt-2.5 space-y-1.5 pl-5">
+                          {j.tasks.map((tk, idx) => (
+                            <div
+                              key={tk.id}
+                              className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-[11px]"
+                            >
+                              <span className="font-semibold text-slate-800">
+                                {idx + 1}. {tk.description}
+                              </span>
+                              {tk.status === "completed" ? (
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                                  ✓ Done
+                                </span>
+                              ) : tk.is_additional && tk.customer_approved === null ? (
+                                <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">
+                                  New Work
+                                </span>
+                              ) : (
+                                <span className="shrink-0 rounded-full bg-blue-100 px-2.5 py-0.5 text-[10px] font-bold text-blue-700">
+                                  In Progress
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {isCustomer && j.parts_used && j.parts_used.length > 0 && (
+                        <div className="mt-2 space-y-1">
+                          <div className="flex items-center justify-between text-[10px] font-bold text-emerald-700">
+                            <span>Spare Parts Used</span>
+                            <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[9px] text-white">
+                              ✓ Done
+                            </span>
+                          </div>
+                          {j.parts_used.map((pu, idx) => (
+                            <div
+                              key={idx}
+                              className="flex items-center justify-between rounded-lg border border-emerald-100 bg-emerald-50/70 px-3 py-1 text-[11px]"
+                            >
+                              <span className="font-medium text-slate-800">
+                                {pu.name} × {pu.quantity}
+                              </span>
+                              <strong className="text-emerald-700">
+                                PKR {Number(pu.total_price).toLocaleString()}
+                              </strong>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {isCustomer && pendingNewWork.length > 0 && (
+                        <div className="mt-2.5 space-y-2">
+                          {pendingNewWork.map((nt) => (
+                            <div
+                              key={nt.id}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px]"
+                            >
+                              <div className="min-w-0">
+                                <span className="font-bold text-amber-800">New Work: </span>
+                                <span className="font-semibold text-slate-800">{nt.description}</span>
+                                <span className="ml-2 text-slate-500">
+                                  (Est. PKR {Number(nt.estimated_cost || 0).toLocaleString()})
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await approveAdditionalTask(nt.id, true, "Approved via dashboard");
+                                    const refreshed = await fetchDashboardOverview(selectedWorkshopId);
+                                    setData(refreshed);
+                                  }}
+                                  className="rounded-md bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-700"
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await approveAdditionalTask(nt.id, false, "Rejected via dashboard");
+                                    const refreshed = await fetchDashboardOverview(selectedWorkshopId);
+                                    setData(refreshed);
+                                  }}
+                                  className="rounded-md bg-rose-100 px-2.5 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-200"
+                                >
+                                  Reject
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    <StatusBadge status={j.status} />
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
@@ -466,13 +786,48 @@ function OverviewContent({
                       <p className="truncate text-xs font-bold text-slate-900">{a.customer || "Booking"} · {a.preferred_date}</p>
                       <p className="truncate text-[11px] text-slate-500">{a.service_description}</p>
                     </div>
-                    <StatusBadge status={a.status} />
+                    <div className="flex items-center gap-2">
+                      <StatusBadge status={a.status} />
+                      {isCustomer && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDeleteTarget({
+                              kind: "appointment",
+                              id: a.id,
+                              label: `Appointment #${a.id}`,
+                            })
+                          }
+                          className="rounded-md bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-100"
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))
               )}
             </div>
           </div>
         </div>
+
+        <ConfirmDeleteModal
+          open={deleteTarget !== null}
+          title={deleteTarget?.kind === "job" ? "Delete Service Job?" : "Delete Appointment?"}
+          description={`Are you sure you want to permanently delete ${deleteTarget?.label || "this item"}?`}
+          loading={deleting}
+          onConfirm={handleConfirmDelete}
+          onCancel={() => setDeleteTarget(null)}
+        />
+        <JobBillModal
+          invoice={billModalInv}
+          loading={billLoading}
+          error={billError}
+          onClose={() => {
+            setBillModalInv(null);
+            setBillError("");
+          }}
+        />
       </div>
     );
   }
@@ -598,7 +953,7 @@ function OverviewContent({
       {/* ===================================================
           ROW 1: EXECUTIVE KPI CARDS
          =================================================== */}
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
@@ -619,8 +974,26 @@ function OverviewContent({
 
         <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
               <ShoppingBag size={21} />
+            </div>
+            <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">
+              PURCHASING
+            </span>
+          </div>
+          <p className="mt-4 text-xs font-semibold text-slate-500">Total Purchasing</p>
+          <h3 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">
+            {formatPKR(ownerData.procurement_spend)}
+          </h3>
+          <p className="mt-1.5 text-[11px] text-slate-400">
+            Received stock purchase orders ({period})
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+              <Receipt size={21} />
             </div>
             <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700">
               PROVISIONAL
@@ -659,12 +1032,30 @@ function OverviewContent({
               <Users size={21} />
             </div>
             <span className="rounded-full bg-purple-50 px-2.5 py-0.5 text-[10px] font-bold text-purple-700">
-              GROWTH
+              NEW
             </span>
           </div>
-          <p className="mt-4 text-xs font-semibold text-slate-500">Customer Retention</p>
+          <p className="mt-4 text-xs font-semibold text-slate-500">New Customers</p>
           <h3 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">
-            {ownerData.new_customers} New / {ownerData.returning_customers} Returning
+            {ownerData.new_customers}
+          </h3>
+          <p className="mt-1.5 text-[11px] text-slate-400">
+            First-time vehicle owners in selected scope
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+              <CheckCircle2 size={21} />
+            </div>
+            <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-[10px] font-bold text-sky-700">
+              RETURNING
+            </span>
+          </div>
+          <p className="mt-4 text-xs font-semibold text-slate-500">Repeat &amp; Returning</p>
+          <h3 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">
+            {ownerData.returning_customers} Returning
           </h3>
           <p className="mt-1.5 text-[11px] text-slate-400">
             Repeat customers: {ownerData.repeat_customers} · Repeat vehicles: {ownerData.repeat_vehicles}
@@ -673,177 +1064,75 @@ function OverviewContent({
       </div>
 
       {/* ===================================================
-          ROW 2: BRANCH COMPARISON CHART + TABLE
+          ROW 2: BRANCH COMPARISON CHART
          =================================================== */}
       {ownerData.branches.length > 0 && (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-          {/* Visual Bar Chart */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  <BarChart3 size={17} className="text-blue-600" /> Revenue vs. Stock Purchases
-                </h3>
-                <p className="mt-0.5 text-[11px] text-slate-500">Side-by-side branch comparison</p>
-              </div>
-            </div>
-
-            <div className="mt-5 space-y-5">
-              {ownerData.branches.map((b) => {
-                const salesPct = Math.round((Number(b.invoiced_sales) / maxChartAmount) * 100);
-                const spendPct = Math.round((Number(b.procurement_spend) / maxChartAmount) * 100);
-                return (
-                  <div key={b.workshop_id} className="space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-slate-800">{b.workshop_name}</span>
-                      <span className="text-[11px] text-slate-500">{b.jobs_opened} jobs</span>
-                    </div>
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        <span className="w-16 text-[10px] font-semibold text-slate-500">Sales</span>
-                        <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
-                          <div
-                            className="h-full rounded-full bg-blue-600 transition-all duration-500"
-                            style={{ width: `${Math.max(4, salesPct)}%` }}
-                          />
-                        </div>
-                        <span className="w-24 text-right text-[11px] font-bold text-slate-900">
-                          {formatPKR(b.invoiced_sales)}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="w-16 text-[10px] font-semibold text-slate-500">Purchases</span>
-                        <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
-                          <div
-                            className="h-full rounded-full bg-indigo-400 transition-all duration-500"
-                            style={{ width: `${Math.max(4, spendPct)}%` }}
-                          />
-                        </div>
-                        <span className="w-24 text-right text-[11px] font-semibold text-slate-600">
-                          {formatPKR(b.procurement_spend)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="mt-6 flex items-center gap-4 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
-              <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-blue-600" /> Invoiced Sales
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-indigo-400" /> Stock Purchases
-              </span>
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <BarChart3 size={17} className="text-blue-600" /> Revenue vs. Stock Purchases
+              </h3>
+              <p className="mt-0.5 text-[11px] text-slate-500">Side-by-side branch comparison</p>
             </div>
           </div>
 
-          {/* Branch Reconciliation & Ranking Table */}
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-2">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
-              <div>
-                <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  <Trophy size={16} className="text-amber-500" /> Branch Ranking &amp; Reconciliation
-                </h3>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Ranked by <strong className="text-slate-700">{rankMeasureLabel}</strong> · {ownerData.balance_disclaimer}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <select
-                  value={rankBy}
-                  onChange={(e) => setRankBy(e.target.value as RankMeasure)}
-                  aria-label="Rank branches by measure"
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 outline-none focus:border-blue-500"
-                >
-                  <option value="invoiced_sales">Rank: Gross Invoiced Sales</option>
-                  <option value="provisional_operational_balance">Rank: Operational Balance</option>
-                  <option value="jobs_completed">Rank: Completed Jobs</option>
-                </select>
-                <Link
-                  href="/dashboard/branches"
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                >
-                  Manage <ArrowUpRight size={14} />
-                </Link>
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[700px] text-left">
-                <thead className="bg-slate-50/80">
-                  <tr>
-                    {["Rank", "Branch", "Staff", "Inflow / Jobs", "Sales", "Purchases", "Balance", "Alerts"].map((h) => (
-                      <th
-                        key={h}
-                        className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-400"
-                      >
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {rankedBranches.map((b, idx) => (
-                    <tr key={b.workshop_id} className="hover:bg-slate-50/60">
-                      <td className="px-4 py-3.5">
-                        <span
-                          className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold ${
-                            idx === 0
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-slate-100 text-slate-600"
-                          }`}
-                        >
-                          #{idx + 1}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                            <Building2 size={15} />
-                          </div>
-                          <div>
-                            <p className="text-xs font-bold text-slate-900">{b.workshop_name}</p>
-                            <p className="text-[11px] text-slate-400">
-                              {b.city || "Primary"} · {b.is_active ? "Active" : "Disabled"}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-xs font-semibold text-slate-700">{b.staff_count}</td>
-                      <td className="px-4 py-3.5 text-xs text-slate-700">
-                        {b.vehicles_received} veh · <strong className="text-blue-600">{b.jobs_opened}</strong> open /{" "}
-                        <strong className="text-emerald-600">{b.jobs_completed}</strong> done
-                      </td>
-                      <td className="px-4 py-3.5 text-xs font-bold text-slate-900">{formatPKR(b.invoiced_sales)}</td>
-                      <td className="px-4 py-3.5 text-xs text-slate-600">{formatPKR(b.procurement_spend)}</td>
-                      <td className="px-4 py-3.5 text-xs font-bold text-indigo-700">
-                        {formatPKR(b.provisional_operational_balance)}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                            b.low_stock_count > 0 ? "bg-rose-50 text-rose-600" : "bg-emerald-50 text-emerald-600"
-                          }`}
-                        >
-                          {b.low_stock_count} low
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+            {ownerData.branches.map((b) => {
+              const salesPct = Math.round((Number(b.invoiced_sales) / maxChartAmount) * 100);
+              const spendPct = Math.round((Number(b.procurement_spend) / maxChartAmount) * 100);
+              return (
+                <div key={b.workshop_id} className="space-y-2 rounded-xl border border-slate-100 bg-slate-50/60 p-4">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-slate-800">{b.workshop_name}</span>
+                    <span className="text-[11px] text-slate-500">{b.jobs_opened} jobs</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="w-16 text-[10px] font-semibold text-slate-500">Sales</span>
+                      <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-blue-600 transition-all duration-500"
+                          style={{ width: `${Math.max(4, salesPct)}%` }}
+                        />
+                      </div>
+                      <span className="w-24 text-right text-[11px] font-bold text-slate-900">
+                        {formatPKR(b.invoiced_sales)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-16 text-[10px] font-semibold text-slate-500">Purchases</span>
+                      <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-indigo-400 transition-all duration-500"
+                          style={{ width: `${Math.max(4, spendPct)}%` }}
+                        />
+                      </div>
+                      <span className="w-24 text-right text-[11px] font-semibold text-slate-600">
+                        {formatPKR(b.procurement_spend)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-5 flex items-center gap-4 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-blue-600" /> Invoiced Sales
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-indigo-400" /> Stock Purchases
+            </span>
           </div>
         </div>
       )}
 
       {/* ===================================================
-          ROW 3: PREDICTIVE FORECAST, STOCK SIGNALS & ASSISTANT
+          ROW 3: PREDICTIVE FORECAST & STOCK SIGNALS
          =================================================== */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        {/* Predictive Sales & Stock Run-Out Signals */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="flex items-start justify-between gap-2">
             <div>
               <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
@@ -962,145 +1251,6 @@ function OverviewContent({
           </div>
         </div>
 
-        {/* Bounded Owner Natural-Language Business Assistant */}
-        <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div>
-            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <Sparkles size={17} className="text-blue-600" /> Bounded Business Analytics Assistant
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Permission-checked natural-language queries backed directly by PostgreSQL records. Unsupported queries are safely rejected.
-            </p>
-          </div>
-
-          <form onSubmit={(e) => handleAskAssistant(e)} className="mt-4 flex gap-2">
-            <input
-              type="text"
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ask e.g. Which branch had the lowest invoiced sales?"
-              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
-            />
-            <button
-              type="submit"
-              disabled={asking}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
-            >
-              <Send size={14} />
-              {asking ? "Checking..." : "Ask"}
-            </button>
-          </form>
-
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {[
-              "Which branch had the highest invoiced sales?",
-              "Which branch had the lowest invoiced sales?",
-              "Show low-stock alerts",
-              "What is the provisional operational balance?",
-              "How many repeat customers?",
-            ].map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                onClick={(e) => handleAskAssistant(e, chip)}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
-              >
-                {chip}
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-4 flex-1 rounded-xl border border-slate-200 bg-slate-50/80 p-4">
-            {assistantReply ? (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                      assistantReply.supported
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-amber-50 text-amber-700"
-                    }`}
-                  >
-                    {assistantReply.supported ? `Verified Intent: ${assistantReply.intent}` : "Unsupported Query"}
-                  </span>
-                </div>
-                <p className="text-xs leading-relaxed text-slate-800">{assistantReply.answer}</p>
-              </div>
-            ) : (
-              <p className="text-xs text-slate-400">
-                Select a preset question above or type your own query to inspect verified branch revenue, stock alerts, customer retention, or provisional operational balance.
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* ===================================================
-          ROW 4: RECENT JOBS & APPOINTMENTS + QUICK LINKS
-         =================================================== */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-slate-100 p-5">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">Recent Service Jobs</h3>
-              <p className="text-xs text-slate-400">Cross-branch summary (managed by Branch Managers)</p>
-            </div>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase text-slate-500">
-              Oversight
-            </span>
-          </div>
-          <div className="divide-y divide-slate-100">
-            {data.recent_jobs.length === 0 ? (
-              <p className="p-6 text-center text-xs text-slate-400">No service jobs recorded yet.</p>
-            ) : (
-              data.recent_jobs.map((j) => (
-                <div key={j.id} className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-slate-50/70">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-slate-900">
-                      Job #{j.id} · {j.vehicle || `Vehicle #${j.id}`}
-                    </p>
-                    <p className="truncate text-[11px] text-slate-500">
-                      {j.customer ? `${j.customer} · ` : ""}
-                      {j.service || "General Maintenance"}
-                    </p>
-                  </div>
-                  <StatusBadge status={j.status} />
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-slate-100 p-5">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">Recent Appointments</h3>
-              <p className="text-xs text-slate-400">Cross-branch booking activity (managed by Branch Managers)</p>
-            </div>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase text-slate-500">
-              Oversight
-            </span>
-          </div>
-          <div className="divide-y divide-slate-100">
-            {data.recent_appointments.length === 0 ? (
-              <p className="p-6 text-center text-xs text-slate-400">No appointments scheduled yet.</p>
-            ) : (
-              data.recent_appointments.map((a) => (
-                <div key={a.id} className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-slate-50/70">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-slate-900">
-                      {a.customer || "Booking"} · {a.preferred_date}
-                    </p>
-                    <p className="truncate text-[11px] text-slate-500">{a.service_description}</p>
-                  </div>
-                  <StatusBadge status={a.status} />
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
-
       {/* Quick Actions Bar (Owner oversight links) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
@@ -1128,6 +1278,114 @@ function OverviewContent({
           );
         })}
       </div>
+
+      {/* RIGHT-SIDE AUTOCARE CHATBOT DRAWER (mirrors left sidebar) */}
+      {!chatOpen && (
+        <button
+          type="button"
+          onClick={() => setChatOpen(true)}
+          className="fixed bottom-6 right-6 z-40 inline-flex items-center gap-2 rounded-full bg-[#0b1220] px-4 py-3 text-xs font-bold text-white shadow-xl ring-1 ring-white/15 transition hover:bg-blue-700"
+        >
+          <MessageSquare size={16} className="text-blue-400" />
+          AutoCare Chatbot
+        </button>
+      )}
+
+      {chatOpen && (
+        <aside className="fixed top-0 right-0 z-50 flex h-screen w-full max-w-[360px] flex-col border-l border-slate-200 bg-white shadow-2xl">
+          {/* Dark Navy Header matching left sidebar */}
+          <div className="flex h-[88px] shrink-0 items-center justify-between border-b border-white/10 bg-[#0b1220] px-5 text-white">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600/20 text-blue-400 ring-1 ring-blue-500/30">
+                <Sparkles size={18} />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold tracking-tight text-white">AutoCare Chatbot</h3>
+                <p className="text-[11px] text-slate-400">Executive AI Analytics</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setChatOpen(false)}
+              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
+              aria-label="Close Chatbot"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          {/* Scrollable Body */}
+          <div className="flex-1 space-y-4 overflow-y-auto p-4">
+            <div>
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Quick Questions
+              </p>
+              <div className="flex flex-col gap-1.5">
+                {[
+                  "Which branch had the highest invoiced sales?",
+                  "Which branch had the lowest invoiced sales?",
+                  "Show low-stock alerts",
+                  "How many repeat customers?",
+                ].map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={(e) => handleAskAssistant(e, chip)}
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+              {asking ? (
+                <p className="text-xs font-medium text-blue-600">Analyzing workshop data...</p>
+              ) : assistantReply ? (
+                <div className="space-y-2">
+                  <span
+                    className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                      assistantReply.supported
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-amber-100 text-amber-700"
+                    }`}
+                  >
+                    {assistantReply.supported ? assistantReply.intent : "Unsupported"}
+                  </span>
+                  <p className="text-xs leading-relaxed text-slate-800">{assistantReply.answer}</p>
+                </div>
+              ) : (
+                <p className="text-xs leading-relaxed text-slate-500">
+                  Click any quick question above or type your own query below to inspect branch sales, stock alerts, or retention.
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Bottom Pinned Input */}
+          <form
+            onSubmit={(e) => handleAskAssistant(e)}
+            className="flex shrink-0 gap-2 border-t border-slate-200 bg-slate-50 p-4"
+          >
+            <input
+              type="text"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="Ask about sales, stock, customers..."
+              className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-900 outline-none focus:border-blue-500"
+            />
+            <button
+              type="submit"
+              disabled={asking}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-blue-700 disabled:opacity-50"
+            >
+              <Send size={13} />
+              {asking ? "..." : "Ask"}
+            </button>
+          </form>
+        </aside>
+      )}
     </div>
   );
 }

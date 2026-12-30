@@ -274,10 +274,10 @@ export default function LoginPage() {
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {[
-                  { label: "Owner (Amna)", email: "amna.owner@autocare.ai" },
-                  { label: "Manager (Gujrat)", email: "manager.gujrat@autocare.ai" },
-                  { label: "Mechanic", email: "mechanic.gujrat@autocare.ai" },
-                  { label: "Customer", email: "customer1@autocare.ai" },
+                  { label: "Owner", email: "amna.owner@autocare.ai" },
+                  { label: "Manager", email: "hassan.manager.gujrat@gmail.com" },
+                  { label: "Mechanic", email: "usman.gujrat@gmail.com" },
+                  { label: "Car Owner", email: "zainab.gujrat@gmail.com" },
                 ].map((acc) => (
                   <button
                     key={acc.email}

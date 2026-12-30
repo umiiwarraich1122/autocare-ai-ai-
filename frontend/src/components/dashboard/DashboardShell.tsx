@@ -25,6 +25,8 @@ import {
   Settings,
   ScanEye,
   Mic,
+  CloudUpload,
+  Loader2,
 } from "lucide-react";
 
 import {
@@ -35,6 +37,7 @@ import {
   getAccessToken,
   getStoredUser,
   markAllNotificationsRead,
+  triggerSupabaseSync,
 } from "@/lib/api";
 
 import type {
@@ -87,6 +90,13 @@ export default function DashboardShell({
   const [readingNotifications, setReadingNotifications] =
     useState(false);
 
+  const [syncingCloud, setSyncingCloud] = useState(false);
+
+  const [syncNotice, setSyncNotice] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
+
 
   // =========================================
   // LOAD USER AND DASHBOARD CONTEXT
@@ -127,14 +137,9 @@ export default function DashboardShell({
 
       }
 
-    } catch (error) {
-
-      console.error("Dashboard context error:", error);
-
+    } catch {
       clearAuthSession();
-
       router.replace("/login");
-
     } finally {
 
       setLoading(false);
@@ -147,6 +152,14 @@ export default function DashboardShell({
   useEffect(() => {
 
     loadContext();
+
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchNotifications(true).then(setNotifications).catch(() => {});
+      }
+    }, 4000);
+
+    return () => clearInterval(timer);
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
 
@@ -197,6 +210,38 @@ export default function DashboardShell({
 
     }
 
+  };
+
+
+  // =========================================
+  // SYNC CLOUD (OWNER: ALL / MANAGER: BRANCH)
+  // =========================================
+
+  const handleSyncCloud = async () => {
+    if (syncingCloud) return;
+    setSyncingCloud(true);
+    setSyncNotice(null);
+    try {
+      const res = await triggerSupabaseSync();
+      if (res.synced) {
+        setSyncNotice({
+          ok: true,
+          text: res.detail || `Synced ${res.rows_synced ?? 0} new records.`,
+        });
+      } else {
+        setSyncNotice({
+          ok: false,
+          text: res.detail || res.reason || "Cloud sync skipped (offline).",
+        });
+      }
+    } catch (err) {
+      setSyncNotice({
+        ok: false,
+        text: err instanceof Error ? err.message : "Cloud sync failed.",
+      });
+    } finally {
+      setSyncingCloud(false);
+    }
   };
 
 
@@ -267,6 +312,13 @@ export default function DashboardShell({
       icon: CalendarDays,
 
       roles: ["manager", "customer"],
+    },
+
+    {
+      name: "New Car",
+      href: "/dashboard/new-car",
+      icon: CarFront,
+      roles: ["manager"],
     },
 
     {
@@ -613,6 +665,57 @@ export default function DashboardShell({
 
           <div className="ac-topbar-right">
 
+            {(user.role === "owner" || user.role === "manager") && (
+              <div className="relative flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSyncCloud}
+                  disabled={syncingCloud}
+                  aria-busy={syncingCloud}
+                  title={
+                    user.role === "owner"
+                      ? "Sync all branches to Supabase Cloud (new records only)"
+                      : "Sync your branch data to Supabase Cloud (new records only)"
+                  }
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold shadow-sm transition ${
+                    syncingCloud
+                      ? "cursor-wait border-blue-200 bg-blue-50 text-blue-700"
+                      : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                  }`}
+                >
+                  {syncingCloud ? (
+                    <>
+                      <Loader2 size={15} className="animate-spin" />
+                      <span>Uploading...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CloudUpload size={15} />
+                      <span>Sync Cloud</span>
+                    </>
+                  )}
+                </button>
+                {syncNotice && (
+                  <div
+                    className={`absolute right-0 top-12 z-50 flex items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-semibold shadow-lg ${
+                      syncNotice.ok
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                        : "border-amber-200 bg-amber-50 text-amber-800"
+                    }`}
+                  >
+                    <span>{syncNotice.text}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSyncNotice(null)}
+                      className="opacity-60 hover:opacity-100"
+                      aria-label="Dismiss sync message"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* WORKSHOP SELECTOR */}
 

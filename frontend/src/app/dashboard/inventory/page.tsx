@@ -10,6 +10,7 @@ import {
   History,
   X,
   Boxes,
+  Building2,
   Warehouse,
   RefreshCw,
 } from "lucide-react";
@@ -42,6 +43,9 @@ function InventoryContent({
 }) {
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [movements, setMovements] = useState<StockMovement[]>([]);
+  const [ownerBranchId, setOwnerBranchId] = useState<number | undefined>(
+    selectedWorkshopId || workshops[0]?.id
+  );
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [msg, setMsg] = useState<{
     type: "ok" | "err";
@@ -68,35 +72,59 @@ function InventoryContent({
   const [mvQty, setMvQty] = useState("1");
   const [mvNote, setMvNote] = useState("");
 
-  const loadData = async () => {
+  const effectiveWorkshopId =
+    user.role === "owner" ? ownerBranchId : selectedWorkshopId;
+
+  const loadData = async (silent = false) => {
     try {
       const [invList, mvList] = await Promise.all([
-        fetchInventory(selectedWorkshopId, lowStockOnly),
-        fetchStockMovements(selectedWorkshopId),
+        fetchInventory(effectiveWorkshopId, lowStockOnly, silent),
+        fetchStockMovements(effectiveWorkshopId, silent),
       ]);
 
       setItems(invList);
       setMovements(mvList);
     } catch (err) {
-      setMsg({
-        type: "err",
-        text:
-          err instanceof Error
-            ? err.message
-            : "Failed to load inventory.",
-      });
+      if (!silent) {
+        setMsg({
+          type: "err",
+          text:
+            err instanceof Error
+              ? err.message
+              : "Failed to load inventory.",
+        });
+      }
     }
   };
 
   useEffect(() => {
+    if (user.role === "owner" && !ownerBranchId && workshops.length > 0) {
+      setOwnerBranchId(selectedWorkshopId || workshops[0].id);
+      return;
+    }
+
     loadData();
 
     if (!branchId && workshops.length > 0) {
-      setBranchId(selectedWorkshopId || workshops[0].id);
+      setBranchId(effectiveWorkshopId || workshops[0].id);
     }
 
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadData(true);
+      }
+    }, 4000);
+
+    const onFocus = () => loadData(true);
+    window.addEventListener("focus", onFocus);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedWorkshopId, lowStockOnly]);
+  }, [selectedWorkshopId, ownerBranchId, lowStockOnly, workshops.length]);
 
   const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -195,8 +223,59 @@ function InventoryContent({
     0
   );
 
+  const totalUsedUnits = movements
+    .filter((m) => m.movement_type === "consumption")
+    .reduce((sum, m) => sum + Number(m.quantity || 0), 0);
+
   return (
     <div className="inventory-page">
+
+      {user.role === "owner" && workshops.length > 0 && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <Building2 size={17} className="text-blue-600" /> Select Branch to View Inventory &amp; Usage
+              </h3>
+              <p className="text-xs text-slate-500">
+                Click any branch below to inspect its stock levels, low-stock items, and consumed parts.
+              </p>
+            </div>
+            <span className="rounded-full bg-blue-50 px-3 py-1 text-[11px] font-bold text-blue-700">
+              Used in Branch: {totalUsedUnits} units
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {workshops.map((w) => {
+              const active = w.id === ownerBranchId;
+              return (
+                <button
+                  key={w.id}
+                  type="button"
+                  onClick={() => setOwnerBranchId(w.id)}
+                  className={`flex items-center justify-between rounded-xl border p-3.5 text-left transition ${
+                    active
+                      ? "border-blue-500 bg-blue-50/70 ring-2 ring-blue-500/20"
+                      : "border-slate-200 bg-slate-50/50 hover:border-blue-300 hover:bg-white"
+                  }`}
+                >
+                  <div>
+                    <p className="text-xs font-extrabold text-slate-900">{w.name}</p>
+                    <p className="text-[11px] text-slate-500">{w.city || "Branch"}</p>
+                  </div>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      active ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-600"
+                    }`}
+                  >
+                    {active ? "Selected" : "View"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Page Notification */}
       {msg && (

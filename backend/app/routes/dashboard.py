@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse, JSONResponse
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from sqlalchemy import func
 
 from app.database.connection import get_db
@@ -39,6 +39,15 @@ from app.core.audit import log_audit_event
 
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard & Analytics"])
+
+
+def _fmt_vehicle(v: Optional[Vehicle], fallback_id: int) -> str:
+    if not v:
+        return f"Vehicle #{fallback_id}"
+    base = f"{v.make} {v.model}".strip()
+    if v.registration_number and not v.registration_number.startswith("CAR-"):
+        return f"{base} ({v.registration_number})"
+    return base
 
 
 def _period_window(period: str) -> tuple[Optional[datetime], str]:
@@ -77,6 +86,7 @@ def get_dashboard_overview(
 ):
     if current_user.role == UserRole.CUSTOMER:
         my_vehicles = db.query(Vehicle).filter(Vehicle.customer_id == current_user.id).all()
+        v_map = {v.id: v for v in my_vehicles}
         vids = [v.id for v in my_vehicles]
         appts = (
             db.query(Appointment)
@@ -86,12 +96,39 @@ def get_dashboard_overview(
         )
         jobs = (
             db.query(ServiceJob)
+            .options(selectinload(ServiceJob.tasks))
             .filter(ServiceJob.vehicle_id.in_(vids))
             .order_by(ServiceJob.created_at.desc())
             .all()
             if vids
             else []
         )
+        jids = [j.id for j in jobs[:5]]
+        tids = [t.id for j in jobs[:5] for t in j.tasks]
+        parts_by_job: dict = {}
+        if tids:
+            task_to_job = {t.id: j.id for j in jobs[:5] for t in j.tasks}
+            mvs = (
+                db.query(StockMovement)
+                .filter(StockMovement.job_task_id.in_(tids), StockMovement.movement_type == MovementType.CONSUMPTION)
+                .all()
+            )
+            if mvs:
+                pids = {m.item_id for m in mvs}
+                pmap = {p.id: p for p in db.query(InventoryItem).filter(InventoryItem.id.in_(pids)).all()}
+                for m in mvs:
+                    p = pmap.get(m.item_id)
+                    jid = task_to_job.get(m.job_task_id)
+                    if p and jid:
+                        parts_by_job.setdefault(jid, []).append({
+                            "name": p.name,
+                            "quantity": m.quantity,
+                            "unit_price": str(p.selling_price),
+                            "total_price": str(m.quantity * p.selling_price),
+                        })
+        inv_by_job = {
+            i.job_id: i for i in db.query(Invoice).filter(Invoice.job_id.in_(jids)).all()
+        } if jids else {}
         invs = (
             db.query(Invoice)
             .filter(Invoice.customer_id == current_user.id, Invoice.status == InvoiceStatus.FINALIZED)
@@ -111,7 +148,32 @@ def get_dashboard_overview(
                     "id": j.id,
                     "status": j.status.value,
                     "vehicle_id": j.vehicle_id,
+                    "vehicle": _fmt_vehicle(v_map.get(j.vehicle_id), j.vehicle_id),
+                    "service": j.symptoms or "General Service",
                     "created_at": j.created_at,
+                    "invoice_id": inv_by_job[j.id].id if j.id in inv_by_job else None,
+                    "invoice_total": str(inv_by_job[j.id].total_amount) if j.id in inv_by_job else None,
+                    "parts_used": parts_by_job.get(j.id, []),
+                    "pending_additional_tasks": [
+                        {
+                            "id": t.id,
+                            "description": t.description,
+                            "estimated_cost": str(t.estimated_cost or 0),
+                        }
+                        for t in j.tasks
+                        if t.is_additional and t.customer_approved is None and t.status != TaskStatus.CANCELLED
+                    ],
+                    "tasks": [
+                        {
+                            "id": t.id,
+                            "description": t.description,
+                            "status": t.status.value,
+                            "is_additional": t.is_additional,
+                            "customer_approved": t.customer_approved,
+                        }
+                        for t in sorted(j.tasks, key=lambda x: (x.priority, x.id))
+                        if t.status != TaskStatus.CANCELLED and t.customer_approved is not False
+                    ],
                 }
                 for j in jobs[:5]
             ],
@@ -139,6 +201,38 @@ def get_dashboard_overview(
     branches = db.query(Workshop).filter(Workshop.id.in_(scoped_ids)).order_by(Workshop.id.asc()).all()
     branch_summaries = []
 
+    jobs_query = db.query(ServiceJob).options(selectinload(ServiceJob.tasks)).filter(ServiceJob.workshop_id.in_(scoped_ids))
+    if current_user.role in (UserRole.EMPLOYEE, UserRole.STAFF):
+        relevant_job_ids = db.query(JobTask.job_id).filter(
+            (JobTask.mechanic_id == current_user.id) | (JobTask.mechanic_id == None)
+        )
+        jobs_query = jobs_query.filter(ServiceJob.id.in_(relevant_job_ids))
+    all_scoped_jobs = jobs_query.all()
+    all_scoped_invs = (
+        db.query(Invoice)
+        .filter(Invoice.workshop_id.in_(scoped_ids), Invoice.status == InvoiceStatus.FINALIZED)
+        .all()
+    )
+    all_scoped_pos = (
+        db.query(ProcurementOrder)
+        .filter(ProcurementOrder.workshop_id.in_(scoped_ids), ProcurementOrder.status == ProcurementStatus.RECEIVED)
+        .all()
+    )
+    all_scoped_items = (
+        db.query(InventoryItem)
+        .filter(InventoryItem.workshop_id.in_(scoped_ids), InventoryItem.is_active == True)
+        .all()
+    )
+    all_scoped_staff = (
+        db.query(User)
+        .filter(
+            User.workshop_id.in_(scoped_ids),
+            User.role.in_([UserRole.MANAGER, UserRole.EMPLOYEE, UserRole.STAFF]),
+            User.is_active == True,
+        )
+        .all()
+    )
+
     total_jobs_active = 0
     total_jobs_completed = 0
     total_ready_billing = 0
@@ -147,49 +241,23 @@ def get_dashboard_overview(
     grand_spend = Decimal("0.00")
 
     for b in branches:
-        b_jobs = db.query(ServiceJob).filter(ServiceJob.workshop_id == b.id).all()
+        b_jobs = [j for j in all_scoped_jobs if j.workshop_id == b.id]
         b_active = sum(1 for j in b_jobs if j.status not in (JobStatus.COMPLETED, JobStatus.RELEASED))
         b_completed = sum(1 for j in b_jobs if j.status in (JobStatus.COMPLETED, JobStatus.RELEASED))
         b_ready = sum(1 for j in b_jobs if j.status == JobStatus.READY_FOR_BILLING)
 
-        b_rev = (
-            db.query(func.coalesce(func.sum(Invoice.total_amount), 0))
-            .filter(Invoice.workshop_id == b.id, Invoice.status == InvoiceStatus.FINALIZED)
-            .scalar()
-        ) or Decimal("0.00")
-
-        b_spend = (
-            db.query(func.coalesce(func.sum(ProcurementOrder.total_amount), 0))
-            .filter(
-                ProcurementOrder.workshop_id == b.id,
-                ProcurementOrder.status == ProcurementStatus.RECEIVED,
-            )
-            .scalar()
-        ) or Decimal("0.00")
-
-        b_items = (
-            db.query(InventoryItem)
-            .filter(InventoryItem.workshop_id == b.id, InventoryItem.is_active == True)
-            .all()
-        )
+        b_rev = sum((Decimal(i.total_amount) for i in all_scoped_invs if i.workshop_id == b.id), Decimal("0.00"))
+        b_spend = sum((Decimal(o.total_amount) for o in all_scoped_pos if o.workshop_id == b.id), Decimal("0.00"))
+        b_items = [it for it in all_scoped_items if it.workshop_id == b.id]
         b_low = sum(1 for it in b_items if (it.quantity_on_hand - it.reserved_quantity) <= it.reorder_threshold)
-
-        b_staff = (
-            db.query(User)
-            .filter(
-                User.workshop_id == b.id,
-                User.role.in_([UserRole.MANAGER, UserRole.EMPLOYEE, UserRole.STAFF]),
-                User.is_active == True,
-            )
-            .count()
-        )
+        b_staff = sum(1 for u in all_scoped_staff if u.workshop_id == b.id)
 
         total_jobs_active += b_active
         total_jobs_completed += b_completed
         total_ready_billing += b_ready
         total_low_stock += b_low
-        grand_revenue += Decimal(b_rev)
-        grand_spend += Decimal(b_spend)
+        grand_revenue += b_rev
+        grand_spend += b_spend
 
         branch_summaries.append(
             BranchSummaryItem(
@@ -200,45 +268,44 @@ def get_dashboard_overview(
                 total_jobs=len(b_jobs),
                 completed_jobs=b_completed,
                 active_jobs=b_active,
-                invoiced_revenue=Decimal(b_rev),
-                procurement_spend=Decimal(b_spend),
-                provisional_operational_balance=Decimal(b_rev) - Decimal(b_spend),
+                invoiced_revenue=b_rev,
+                procurement_spend=b_spend,
+                provisional_operational_balance=b_rev - b_spend,
                 low_stock_count=b_low,
                 staff_count=b_staff,
             )
         )
 
-    appts_all = db.query(Appointment).filter(Appointment.workshop_id.in_(scoped_ids)).all()
-    recent_jobs = (
-        db.query(ServiceJob)
-        .filter(ServiceJob.workshop_id.in_(scoped_ids))
-        .order_by(ServiceJob.created_at.desc())
-        .limit(8)
-        .all()
-    )
-    recent_appts = (
+    appts_all = (
         db.query(Appointment)
         .filter(Appointment.workshop_id.in_(scoped_ids))
         .order_by(Appointment.created_at.desc())
-        .limit(8)
         .all()
     )
+    recent_jobs = sorted(all_scoped_jobs, key=lambda j: j.created_at, reverse=True)[:8]
+    recent_appts = appts_all[:8]
 
-    job_vids = {j.vehicle_id for j in db.query(ServiceJob).filter(ServiceJob.workshop_id.in_(scoped_ids)).all()}
+    job_vids = {j.vehicle_id for j in all_scoped_jobs}
     appt_vids = {a.vehicle_id for a in appts_all}
     all_vids = job_vids | appt_vids
     cust_count = db.query(User).filter(User.role == UserRole.CUSTOMER).count()
 
+    vids_batch = {j.vehicle_id for j in recent_jobs} | {a.vehicle_id for a in recent_appts}
+    v_batch = {v.id: v for v in db.query(Vehicle).filter(Vehicle.id.in_(vids_batch)).all()} if vids_batch else {}
+    cids_batch = {v.customer_id for v in v_batch.values()} | {a.customer_id for a in recent_appts}
+    c_batch = {u.id: u for u in db.query(User).filter(User.id.in_(cids_batch)).all()} if cids_batch else {}
+    w_batch = {b.id: b for b in branches}
+
     recent_jobs_out = []
     for j in recent_jobs:
-        v = db.query(Vehicle).filter(Vehicle.id == j.vehicle_id).first()
-        c = db.query(User).filter(User.id == v.customer_id).first() if v else None
-        w = db.query(Workshop).filter(Workshop.id == j.workshop_id).first()
+        v = v_batch.get(j.vehicle_id)
+        c = c_batch.get(v.customer_id) if v else None
+        w = w_batch.get(j.workshop_id)
         recent_jobs_out.append(
             {
                 "id": j.id,
                 "customer": c.full_name if c else "Walk-in",
-                "vehicle": f"{v.make} {v.model} ({v.registration_number})" if v else f"Vehicle #{j.vehicle_id}",
+                "vehicle": _fmt_vehicle(v, j.vehicle_id),
                 "branch": w.name if w else f"Branch #{j.workshop_id}",
                 "service": j.symptoms or "General Service",
                 "status": j.status.value,
@@ -248,13 +315,13 @@ def get_dashboard_overview(
 
     recent_appts_out = []
     for a in recent_appts:
-        v = db.query(Vehicle).filter(Vehicle.id == a.vehicle_id).first()
-        c = db.query(User).filter(User.id == a.customer_id).first()
+        v = v_batch.get(a.vehicle_id)
+        c = c_batch.get(a.customer_id)
         recent_appts_out.append(
             {
                 "id": a.id,
                 "customer": c.full_name if c else "Customer",
-                "vehicle": f"{v.make} {v.model} ({v.registration_number})" if v else f"Vehicle #{a.vehicle_id}",
+                "vehicle": _fmt_vehicle(v, a.vehicle_id),
                 "preferred_date": str(a.preferred_date),
                 "status": a.status.value,
                 "service_description": a.service_description,
@@ -463,6 +530,8 @@ def _compute_owner_analytics(
     returning_customers = 0
     for cid, cnt in customer_visit_counts.items():
         first_dt = customer_first_visit.get(cid)
+        if first_dt and first_dt.tzinfo is None:
+            first_dt = first_dt.replace(tzinfo=timezone.utc)
         if cnt > 1 or (start_dt and first_dt and first_dt < start_dt):
             returning_customers += 1
         else:
@@ -945,7 +1014,7 @@ def get_manager_operational_queue(
         expected_arrivals.append({
             "appointment_id": a.id,
             "customer_name": cust.full_name if cust else "Customer",
-            "vehicle_label": f"{veh.make} {veh.model} ({veh.registration_number})" if veh else f"Vehicle #{a.vehicle_id}",
+            "vehicle_label": _fmt_vehicle(veh, a.vehicle_id),
             "preferred_date": str(a.preferred_date),
             "status": a.status.value,
             "service_description": a.service_description,
@@ -974,7 +1043,7 @@ def get_manager_operational_queue(
             "job_id": j.id,
             "workshop_id": j.workshop_id,
             "customer_name": cust.full_name if cust else "Walk-in",
-            "vehicle_label": f"{veh.make} {veh.model} ({veh.registration_number})" if veh else f"Vehicle #{j.vehicle_id}",
+            "vehicle_label": _fmt_vehicle(veh, j.vehicle_id),
             "status": j.status.value,
             "service_age": age_label,
             "age_minutes": age_mins,

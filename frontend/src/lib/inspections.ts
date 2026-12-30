@@ -366,21 +366,39 @@ export function recomputeComparisons(
   });
 }
 
-export function loadInspectionRecord(jobId: number, vehicleLabel: string): VehicleInspectionRecord {
+function buildEmptyRecord(jobId: number): VehicleInspectionRecord {
+  const now = new Date().toISOString();
+  return {
+    job_id: jobId,
+    version: 1,
+    ai_mode: "yolov8_assisted",
+    gate_in: {},
+    gate_out: {},
+    comparisons: recomputeComparisons({}, {}),
+    finalized_by: null,
+    updated_at: now,
+  };
+}
+
+export function loadInspectionRecord(jobId: number, _vehicleLabel: string): VehicleInspectionRecord {
   if (typeof window === "undefined") {
-    return buildSeededRecord(jobId, vehicleLabel);
+    return buildEmptyRecord(jobId);
   }
   try {
     const raw = localStorage.getItem(`${STORAGE_PREFIX}${jobId}`);
     if (raw) {
-      return JSON.parse(raw) as VehicleInspectionRecord;
+      const parsed = JSON.parse(raw) as VehicleInspectionRecord;
+      const hasFakePlaceholder =
+        Object.values(parsed.gate_in || {}).some((p) => p?.image_url?.startsWith("data:image/svg+xml")) ||
+        Object.values(parsed.gate_out || {}).some((p) => p?.image_url?.startsWith("data:image/svg+xml"));
+      if (!hasFakePlaceholder) {
+        return parsed;
+      }
     }
   } catch {
-    // fallback to seeded
+    // ignore invalid stored record
   }
-  const seeded = buildSeededRecord(jobId, vehicleLabel);
-  saveInspectionRecord(seeded);
-  return seeded;
+  return buildEmptyRecord(jobId);
 }
 
 export function saveInspectionRecord(record: VehicleInspectionRecord): void {

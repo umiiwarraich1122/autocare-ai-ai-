@@ -24,17 +24,22 @@ import {
   MessageSquareWarning,
   CheckCheck,
   ScanEye,
+  Trash2,
 } from "lucide-react";
 
+import ConfirmDeleteModal from "@/components/dashboard/ConfirmDeleteModal";
 import DashboardShell from "@/components/dashboard/DashboardShell";
-import VoiceTaskControl from "@/components/dashboard/VoiceTaskControl";
+import JobBillModal from "@/components/dashboard/JobBillModal";
 
 import "./jobs.css";
 
 import {
+  addExtraBillLine,
   addJobTask,
   approveAdditionalTask,
+  deleteServiceJob,
   fetchInventory,
+  fetchInvoiceByJob,
   fetchServiceFeedback,
   fetchServiceJobs,
   generateInvoiceDraft,
@@ -45,7 +50,7 @@ import {
   updateServiceJobStatus,
 } from "@/lib/api";
 
-import type { InventoryItem, ServiceFeedback, ServiceJob, User } from "@/types";
+import type { InventoryItem, Invoice, ServiceFeedback, ServiceJob, User } from "@/types";
 
 const JOB_STEPS = [
   { key: "checked_in", label: "Checked In" },
@@ -89,6 +94,16 @@ function JobsContent({
   } | null>(null);
 
   const [loading, setLoading] = useState(true);
+  const [deleteTargetJobId, setDeleteTargetJobId] = useState<number | null>(null);
+  const [deletingJob, setDeletingJob] = useState(false);
+  const [billModalInv, setBillModalInv] = useState<Invoice | null>(null);
+  const [billLoading, setBillLoading] = useState(false);
+  const [billError, setBillError] = useState("");
+  const [extraBillJobId, setExtraBillJobId] = useState<number | null>(null);
+  const [extraDesc, setExtraDesc] = useState("");
+  const [extraType, setExtraType] = useState<"service" | "part" | "labor">("service");
+  const [extraQty, setExtraQty] = useState("1");
+  const [extraPrice, setExtraPrice] = useState("500");
 
   // Add Task Form
   const [addingTaskJobId, setAddingTaskJobId] = useState<number | null>(null);
@@ -110,30 +125,46 @@ function JobsContent({
   // LOAD SERVICE JOBS
   // --------------------------------
 
-  const loadJobs = async () => {
+  const loadJobs = async (silent = false) => {
     try {
       const [list, fbList] = await Promise.all([
-        fetchServiceJobs(selectedWorkshopId),
-        fetchServiceFeedback(selectedWorkshopId),
+        fetchServiceJobs(selectedWorkshopId, silent),
+        fetchServiceFeedback(selectedWorkshopId, silent),
       ]);
       setJobs(list);
       setFeedbackList(fbList);
       setLastRefreshed(new Date().toLocaleTimeString());
     } catch (err) {
-      setMsg({
-        type: "err",
-        text:
-          err instanceof Error
-            ? err.message
-            : "Failed to load service jobs.",
-      });
+      if (!silent) {
+        setMsg({
+          type: "err",
+          text:
+            err instanceof Error
+              ? err.message
+              : "Failed to load service jobs.",
+        });
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadJobs();
+
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadJobs(true);
+      }
+    }, 3000);
+
+    const onFocus = () => loadJobs(true);
+    window.addEventListener("focus", onFocus);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedWorkshopId]);
@@ -155,7 +186,9 @@ function JobsContent({
         description: taskDesc,
         estimated_cost: Number(taskCost || 0),
         is_additional:
-          user.role === "employee" ? true : isAdditional,
+          user.role === "employee" || user.role === "staff"
+            ? true
+            : isAdditional,
       });
 
       setMsg({
@@ -507,37 +540,6 @@ function JobsContent({
       </div>
 
       {/* =================================
-          MECHANIC VOICE COMMAND CONTROL (Module 3)
-      ================================= */}
-      {(user.role === "employee" || user.role === "staff") && (
-        <VoiceTaskControl
-          jobs={jobs}
-          onConfirmVoiceAction={async (taskId, nextStatus) => {
-            setMsg(null);
-            try {
-              await updateJobTask(taskId, {
-                status: nextStatus,
-                completion_method: "voice",
-              });
-              setMsg({
-                type: "ok",
-                text: `Task #${taskId} updated to ${nextStatus.replace("_", " ")} via confirmed voice command!`,
-              });
-              await loadJobs();
-            } catch (err) {
-              setMsg({
-                type: "err",
-                text:
-                  err instanceof Error
-                    ? err.message
-                    : "Voice task update failed.",
-              });
-            }
-          }}
-        />
-      )}
-
-      {/* =================================
           SERVICE JOBS SECTION
       ================================= */}
 
@@ -631,7 +633,9 @@ function JobsContent({
                           )}`}
                         >
                           <span />
-                          {job.status.replace(/_/g, " ")}
+                          {job.status === "completed"
+                            ? "Complete Work"
+                            : job.status.replace(/_/g, " ")}
                         </span>
 
                       </div>
@@ -714,21 +718,43 @@ function JobsContent({
                           </button>
                         )}
 
-                        {job.status === "completed" && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleMoveStatus(job.id, "released")
-                            }
-                            className="jobs-btn jobs-btn-primary"
-                          >
-                            <CheckCheck size={15} />
-                            Release Vehicle
-                          </button>
-                        )}
-
                       </>
 
+                    )}
+
+                    {job.status === "completed" &&
+                      (user.role === "manager" ||
+                        user.role === "employee" ||
+                        user.role === "staff") && (
+                        <button
+                          type="button"
+                          onClick={() => handleMoveStatus(job.id, "released")}
+                          className="jobs-btn jobs-btn-primary"
+                        >
+                          <CheckCheck size={15} />
+                          Release Vehicle
+                        </button>
+                      )}
+
+                    {(user.role === "employee" ||
+                      user.role === "staff" ||
+                      user.role === "manager") && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setExtraBillJobId(
+                            extraBillJobId === job.id ? null : job.id
+                          );
+                          setExtraDesc("");
+                          setExtraType("service");
+                          setExtraQty("1");
+                          setExtraPrice("500");
+                        }}
+                        className="jobs-btn jobs-btn-indigo"
+                      >
+                        <Receipt size={15} />
+                        Extra Work Billing
+                      </button>
                     )}
 
                     {user.role === "employee" && (
@@ -753,6 +779,49 @@ function JobsContent({
                         Propose Extra Repair
                       </button>
 
+                    )}
+
+                    {(job.status === "completed" ||
+                      job.status === "released" ||
+                      job.invoice_id ||
+                      job.tasks.some((t) => t.status === "completed") ||
+                      (job.parts_used && job.parts_used.length > 0)) && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setBillError("");
+                          setBillLoading(true);
+                          try {
+                            const inv = await fetchInvoiceByJob(job.id);
+                            setBillModalInv(inv);
+                          } catch (err) {
+                            setBillError(
+                              err instanceof Error
+                                ? err.message
+                                : "Failed to load bill."
+                            );
+                          } finally {
+                            setBillLoading(false);
+                          }
+                        }}
+                        className="jobs-btn jobs-btn-green"
+                      >
+                        <Receipt size={15} />
+                        Bill{job.invoice_total ? ` (PKR ${Number(job.invoice_total).toLocaleString()})` : ""}
+                      </button>
+                    )}
+
+                    {(user.role === "manager" ||
+                      user.role === "employee" ||
+                      user.role === "staff") && (
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTargetJobId(job.id)}
+                        className="jobs-btn jobs-btn-red"
+                      >
+                        <Trash2 size={15} />
+                        Delete
+                      </button>
                     )}
 
                   </div>
@@ -822,6 +891,119 @@ function JobsContent({
                   </div>
 
                 </div>
+
+                {/* EXTRA WORK BILLING FORM */}
+                {extraBillJobId === job.id && (
+                  <div className="jobs-add-task-panel">
+                    <div className="jobs-add-task-heading">
+                      <div>
+                        <h4>Extra Work Billing</h4>
+                        <p>
+                          Manually add service charges or non-inventory parts to this car&apos;s bill.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setExtraBillJobId(null)}
+                        className="jobs-close-btn"
+                      >
+                        <X size={17} />
+                      </button>
+                    </div>
+
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!extraDesc.trim()) return;
+                        setMsg(null);
+                        try {
+                          const updatedInv = await addExtraBillLine(job.id, {
+                            description: extraDesc.trim(),
+                            line_type: extraType,
+                            quantity: Number(extraQty || 1),
+                            unit_price: Number(extraPrice || 0),
+                          });
+                          setMsg({
+                            type: "ok",
+                            text: `Added "${extraDesc.trim()}" to bill (Total: PKR ${Number(updatedInv.total_amount).toLocaleString()}).`,
+                          });
+                          setExtraBillJobId(null);
+                          await loadJobs(true);
+                        } catch (err) {
+                          setMsg({
+                            type: "err",
+                            text:
+                              err instanceof Error
+                                ? err.message
+                                : "Failed to add extra billing item.",
+                          });
+                        }
+                      }}
+                      className="jobs-task-form"
+                    >
+                      <div className="jobs-task-field jobs-task-description">
+                        <label>Charge / Item Name</label>
+                        <input
+                          required
+                          placeholder="e.g. Service Charges, Car Wash, External Part"
+                          value={extraDesc}
+                          onChange={(e) => setExtraDesc(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="jobs-task-field">
+                        <label>Type</label>
+                        <select
+                          value={extraType}
+                          onChange={(e) =>
+                            setExtraType(e.target.value as "service" | "part" | "labor")
+                          }
+                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                        >
+                          <option value="service">Service Charges</option>
+                          <option value="labor">Labor / Work</option>
+                          <option value="part">Non-Inventory Part</option>
+                        </select>
+                      </div>
+
+                      <div className="jobs-task-field">
+                        <label>Qty</label>
+                        <input
+                          type="number"
+                          min={1}
+                          required
+                          value={extraQty}
+                          onChange={(e) => setExtraQty(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="jobs-task-field">
+                        <label>Unit Price (PKR)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          required
+                          value={extraPrice}
+                          onChange={(e) => setExtraPrice(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="jobs-task-form-actions">
+                        <button type="submit" className="jobs-btn jobs-btn-primary">
+                          <Check size={15} />
+                          Add to Bill
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setExtraBillJobId(null)}
+                          className="jobs-btn jobs-btn-light"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                )}
 
                 {/* ADD TASK FORM */}
 
@@ -942,7 +1124,7 @@ function JobsContent({
                       </span>
                       <button
                         type="button"
-                        onClick={loadJobs}
+                        onClick={() => loadJobs(false)}
                         className="inline-flex items-center gap-1 font-bold text-blue-600 hover:text-blue-700"
                       >
                         <RefreshCw size={12} /> Refresh
@@ -954,19 +1136,30 @@ function JobsContent({
                       const currentIdx = getStepIndex(job.status);
                       const reached = idx <= currentIdx;
                       const current = idx === currentIdx;
+                      const canClickStep =
+                        user.role === "manager" ||
+                        user.role === "employee" ||
+                        user.role === "staff";
                       return (
-                        <div
+                        <button
                           key={st.key}
+                          type="button"
+                          disabled={!canClickStep}
+                          onClick={() => {
+                            if (canClickStep && st.key !== job.status) {
+                              handleMoveStatus(job.id, st.key);
+                            }
+                          }}
                           className={`rounded-xl border px-2.5 py-2 text-center text-[11px] font-bold transition ${
                             current
                               ? "border-blue-500 bg-blue-600 text-white shadow-sm"
                               : reached
-                              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                              : "border-slate-200 bg-white text-slate-400"
-                          }`}
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                              : "border-slate-200 bg-white text-slate-400 hover:border-blue-300 hover:text-slate-700"
+                          } ${canClickStep ? "cursor-pointer" : "cursor-default"}`}
                         >
                           {st.label}
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -992,18 +1185,27 @@ function JobsContent({
 
                   </div>
 
-                  {job.tasks.length === 0 ? (
+                  {(() => {
+                    const visibleTasks =
+                      user.role === "employee" || user.role === "staff"
+                        ? job.tasks.filter(
+                            (t) => !t.is_additional || t.customer_approved === true
+                          )
+                        : job.tasks;
 
-                    <div className="jobs-no-tasks">
-                      <ClipboardList size={18} />
-                      <span>No tasks assigned to this job yet.</span>
-                    </div>
+                    if (visibleTasks.length === 0) {
+                      return (
+                        <div className="jobs-no-tasks">
+                          <ClipboardList size={18} />
+                          <span>No tasks assigned to this job yet.</span>
+                        </div>
+                      );
+                    }
 
-                  ) : (
-
+                    return (
                     <div className="jobs-task-list">
 
-                      {job.tasks.map((t) => (
+                      {visibleTasks.map((t) => (
 
                         <div key={t.id} className="jobs-task-card">
 
@@ -1030,14 +1232,14 @@ function JobsContent({
                                 {t.is_additional &&
                                   t.customer_approved === true && (
                                     <span className="jobs-tag jobs-tag-approved">
-                                      Customer Approved
+                                      Approved
                                     </span>
                                   )}
 
                                 {t.is_additional &&
                                   t.customer_approved === false && (
                                     <span className="jobs-tag jobs-tag-rejected">
-                                      Customer Rejected
+                                      Rejected
                                     </span>
                                   )}
 
@@ -1045,7 +1247,7 @@ function JobsContent({
                                   t.customer_approved === null && (
                                     <span className="jobs-tag jobs-tag-pending">
                                       <AlertCircle size={11} />
-                                      Awaiting Approval
+                                      Approval Sent
                                     </span>
                                   )}
 
@@ -1066,10 +1268,37 @@ function JobsContent({
                                   Status:
                                   <strong
                                     className={getTaskStatusClass(
-                                      t.status
+                                      t.is_additional &&
+                                        t.customer_approved === false
+                                        ? "cancelled"
+                                        : t.is_additional &&
+                                          t.customer_approved === null
+                                        ? "in_progress"
+                                        : t.status === "pending" &&
+                                          job.status === "checked_in" &&
+                                          (!t.is_additional ||
+                                            t.customer_approved === true)
+                                        ? "in_progress"
+                                        : t.status
                                     )}
                                   >
-                                    {t.status.replace(/_/g, " ")}
+                                    {t.status === "completed"
+                                      ? "✓ Done"
+                                      : t.is_additional &&
+                                        t.customer_approved === false
+                                      ? "Rejected"
+                                      : t.is_additional &&
+                                        t.customer_approved === null
+                                      ? "Approval Sent (In Progress)"
+                                      : t.is_additional &&
+                                        t.customer_approved === true
+                                      ? "Approved · In Progress"
+                                      : t.status === "pending" &&
+                                        job.status === "checked_in" &&
+                                        (!t.is_additional ||
+                                          t.customer_approved === true)
+                                      ? "in progress"
+                                      : t.status.replace(/_/g, " ")}
                                   </strong>
                                 </span>
 
@@ -1171,7 +1400,7 @@ function JobsContent({
                                   className="jobs-btn jobs-btn-complete"
                                 >
                                   <CheckCircle2 size={15} />
-                                  Complete Task
+                                  Done
                                 </button>
 
                               )}
@@ -1193,12 +1422,20 @@ function JobsContent({
                                     reference_note: `Consumed on Task #${t.id}`,
                                     idempotency_key: `task-${t.id}-part-${selectedPartId}-${Date.now()}`,
                                   });
+                                  if (t.status === "pending") {
+                                    await updateJobTask(t.id, {
+                                      status: "in_progress",
+                                    });
+                                  }
                                   setMsg({
                                     type: "ok",
-                                    text: `Part usage logged and linked to Task #${t.id}.`,
+                                    text: `Part usage logged on Task #${t.id} (task remains In Progress until Done is clicked).`,
                                   });
                                   setPartTaskId(null);
-                                  const inv = await fetchInventory();
+                                  const [inv] = await Promise.all([
+                                    fetchInventory(),
+                                    loadJobs(),
+                                  ]);
                                   setBranchParts(inv);
                                 } catch (err) {
                                   setMsg({
@@ -1239,9 +1476,9 @@ function JobsContent({
                               />
                               <button
                                 type="submit"
-                                className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700"
+                                className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-amber-500"
                               >
-                                Confirm Usage
+                                Done
                               </button>
                               <button
                                 type="button"
@@ -1258,7 +1495,33 @@ function JobsContent({
                       ))}
 
                     </div>
+                    );
+                  })()}
 
+                  {job.parts_used && job.parts_used.length > 0 && (
+                    <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5">
+                      <div className="mb-2 flex items-center justify-between text-xs font-bold text-emerald-800">
+                        <span>Spare Parts Used ({job.parts_used.length})</span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-bold text-white">
+                          ✓ Done
+                        </span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {job.parts_used.map((pu, idx) => (
+                          <div
+                            key={idx}
+                            className="flex items-center justify-between rounded-lg bg-white px-3 py-1.5 text-xs text-slate-700 ring-1 ring-emerald-100"
+                          >
+                            <span className="font-semibold">
+                              {pu.name} × {pu.quantity}
+                            </span>
+                            <strong className="text-emerald-700">
+                              PKR {Number(pu.total_price).toLocaleString()}
+                            </strong>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   )}
 
                 </div>
@@ -1453,6 +1716,49 @@ function JobsContent({
         )}
 
       </section>
+
+      <ConfirmDeleteModal
+        open={deleteTargetJobId !== null}
+        title="Delete Service Job?"
+        description={`Are you sure you want to permanently delete Service Job #${deleteTargetJobId} and its tasks?`}
+        loading={deletingJob}
+        onConfirm={async () => {
+          if (deleteTargetJobId === null) return;
+          setDeletingJob(true);
+          setMsg(null);
+          const id = deleteTargetJobId;
+          try {
+            await deleteServiceJob(id);
+            setJobs((prev) => prev.filter((j) => j.id !== id));
+            setDeleteTargetJobId(null);
+            setMsg({
+              type: "ok",
+              text: `Service Job #${id} deleted.`,
+            });
+          } catch (err) {
+            setMsg({
+              type: "err",
+              text:
+                err instanceof Error
+                  ? err.message
+                  : "Failed to delete service job.",
+            });
+          } finally {
+            setDeletingJob(false);
+          }
+        }}
+        onCancel={() => setDeleteTargetJobId(null)}
+      />
+
+      <JobBillModal
+        invoice={billModalInv}
+        loading={billLoading}
+        error={billError}
+        onClose={() => {
+          setBillModalInv(null);
+          setBillError("");
+        }}
+      />
 
     </div>
   );

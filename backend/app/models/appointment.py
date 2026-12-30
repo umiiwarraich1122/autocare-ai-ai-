@@ -1,5 +1,5 @@
 from sqlalchemy import (
-    Column, Integer, String, DateTime, ForeignKey, Text, Enum, Date, Time
+    Column, Integer, String, DateTime, ForeignKey, Text, Enum, Date, Time, JSON
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -44,6 +44,7 @@ class Appointment(Base):
     preferred_time = Column(Time, nullable=True)
 
     service_description = Column(Text, nullable=False)
+    requested_tasks = Column(JSON, nullable=True)
 
     status = Column(
         Enum(AppointmentStatus, name="appointmentstatus"),

@@ -18,6 +18,7 @@ import {
 
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import {
+  createInventoryItem,
   createProcurementOrder,
   createSupplier,
   downloadProcurementReceipt,
@@ -48,6 +49,11 @@ function ProcurementContent({
   selectedWorkshopId?: number;
 }) {
   const isManager = user.role === "manager";
+  const [ownerBranchId, setOwnerBranchId] = useState<number | undefined>(
+    selectedWorkshopId || workshops[0]?.id
+  );
+  const effectiveWorkshopId =
+    user.role === "owner" ? ownerBranchId : selectedWorkshopId;
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [orders, setOrders] = useState<ProcurementOrder[]>([]);
   const [items, setItems] = useState<InventoryItem[]>([]);
@@ -74,9 +80,11 @@ function ProcurementContent({
     selectedWorkshopId || workshops[0]?.id || ""
   );
 
-  const [poSupplier, setPoSupplier] = useState<number | "">("");
+  const [poSupplier, setPoSupplier] = useState<number | "" | "__custom__">("");
+  const [customSupplierName, setCustomSupplierName] = useState("");
   const [poRef, setPoRef] = useState("");
-  const [poItem, setPoItem] = useState<number | "">("");
+  const [poItem, setPoItem] = useState<number | "" | "__custom__">("");
+  const [customPartName, setCustomPartName] = useState("");
   const [poQty, setPoQty] = useState("10");
   const [poPrice, setPoPrice] = useState("2500");
 
@@ -91,9 +99,9 @@ function ProcurementContent({
   const loadAll = async () => {
     try {
       const [sList, oList, iList] = await Promise.all([
-        fetchSuppliers(selectedWorkshopId),
-        fetchProcurementOrders(selectedWorkshopId),
-        fetchInventory(selectedWorkshopId),
+        fetchSuppliers(effectiveWorkshopId),
+        fetchProcurementOrders(effectiveWorkshopId),
+        fetchInventory(effectiveWorkshopId),
       ]);
 
       setSuppliers(sList);
@@ -119,10 +127,15 @@ function ProcurementContent({
   };
 
   useEffect(() => {
+    if (user.role === "owner" && !ownerBranchId && workshops.length > 0) {
+      setOwnerBranchId(selectedWorkshopId || workshops[0].id);
+      return;
+    }
+
     loadAll();
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedWorkshopId]);
+  }, [selectedWorkshopId, ownerBranchId, workshops.length]);
 
   // Add Supplier
   const handleAddSupplier = async (e: React.FormEvent) => {
@@ -184,6 +197,16 @@ function ProcurementContent({
       return;
     }
 
+    if (poSupplier === "__custom__" && !customSupplierName.trim()) {
+      setMsg({ type: "err", text: "Please enter the new supplier name." });
+      return;
+    }
+
+    if (poItem === "__custom__" && !customPartName.trim()) {
+      setMsg({ type: "err", text: "Please enter the new spare part name." });
+      return;
+    }
+
     if (Number(poQty) < 1 || Number(poPrice) < 0) {
       setMsg({
         type: "err",
@@ -196,13 +219,36 @@ function ProcurementContent({
     setCreatingPO(true);
 
     try {
+      let supplierId = poSupplier === "__custom__" ? 0 : Number(poSupplier);
+      if (poSupplier === "__custom__") {
+        const createdSup = await createSupplier({
+          workshop_id: Number(poBranch),
+          name: customSupplierName.trim(),
+        });
+        supplierId = createdSup.id;
+      }
+
+      let itemId = poItem === "__custom__" ? 0 : Number(poItem);
+      if (poItem === "__custom__") {
+        const createdItem = await createInventoryItem({
+          workshop_id: Number(poBranch),
+          name: customPartName.trim(),
+          category: "Spare Parts",
+          quantity_on_hand: 0,
+          reorder_threshold: 5,
+          buying_price: Number(poPrice),
+          selling_price: Math.round(Number(poPrice) * 1.25),
+        });
+        itemId = createdItem.id;
+      }
+
       const po = await createProcurementOrder({
         workshop_id: Number(poBranch),
-        supplier_id: Number(poSupplier),
+        supplier_id: supplierId,
         invoice_reference: poRef || undefined,
         items: [
           {
-            item_id: Number(poItem),
+            item_id: itemId,
             quantity_ordered: Number(poQty),
             unit_price: Number(poPrice),
           },
@@ -215,6 +261,8 @@ function ProcurementContent({
       });
 
       setPoRef("");
+      setCustomPartName("");
+      setCustomSupplierName("");
       setShowPoForm(false);
 
       await loadAll();
@@ -269,7 +317,7 @@ function ProcurementContent({
   ).length;
 
   const pendingOrders = orders.filter(
-    (o) => o.status === "draft"
+    (o) => o.status === "draft" || o.status === "ordered"
   ).length;
 
   const totalPurchaseValue = orders.reduce(
@@ -279,6 +327,50 @@ function ProcurementContent({
 
   return (
     <div className="procurement-page">
+
+      {user.role === "owner" && workshops.length > 0 && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <Building2 size={17} className="text-blue-600" /> Select Branch to View Procurement &amp; Purchase Orders
+              </h3>
+              <p className="text-xs text-slate-500">
+                Click any branch below to view its suppliers, purchase orders, and expense tracking.
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {workshops.map((w) => {
+              const active = w.id === ownerBranchId;
+              return (
+                <button
+                  key={w.id}
+                  type="button"
+                  onClick={() => setOwnerBranchId(w.id)}
+                  className={`flex items-center justify-between rounded-xl border p-3.5 text-left transition ${
+                    active
+                      ? "border-blue-500 bg-blue-50/70 ring-2 ring-blue-500/20"
+                      : "border-slate-200 bg-slate-50/50 hover:border-blue-300 hover:bg-white"
+                  }`}
+                >
+                  <div>
+                    <p className="text-xs font-extrabold text-slate-900">{w.name}</p>
+                    <p className="text-[11px] text-slate-500">{w.city || "Branch"}</p>
+                  </div>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      active ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-600"
+                    }`}
+                  >
+                    {active ? "Selected" : "View"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* PAGE SUMMARY */}
 
@@ -642,11 +734,12 @@ function ProcurementContent({
                 <select
                   required
                   value={poSupplier}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const v = e.target.value;
                     setPoSupplier(
-                      e.target.value ? Number(e.target.value) : ""
-                    )
-                  }
+                      v === "__custom__" ? "__custom__" : v ? Number(v) : ""
+                    );
+                  }}
                 >
                   <option value="">Select Supplier</option>
 
@@ -655,7 +748,19 @@ function ProcurementContent({
                       {s.name}
                     </option>
                   ))}
+
+                  <option value="__custom__">+ Add New Supplier Manually...</option>
                 </select>
+
+                {poSupplier === "__custom__" && (
+                  <input
+                    required
+                    placeholder="Enter new supplier name"
+                    value={customSupplierName}
+                    onChange={(e) => setCustomSupplierName(e.target.value)}
+                    className="mt-2"
+                  />
+                )}
               </div>
 
               <div className="procurement-field">
@@ -664,11 +769,12 @@ function ProcurementContent({
                 <select
                   required
                   value={poItem}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const v = e.target.value;
                     setPoItem(
-                      e.target.value ? Number(e.target.value) : ""
-                    )
-                  }
+                      v === "__custom__" ? "__custom__" : v ? Number(v) : ""
+                    );
+                  }}
                 >
                   <option value="">Select Spare Part</option>
 
@@ -683,7 +789,19 @@ function ProcurementContent({
                         {it.name}
                       </option>
                     ))}
+
+                  <option value="__custom__">+ Add New Part Manually...</option>
                 </select>
+
+                {poItem === "__custom__" && (
+                  <input
+                    required
+                    placeholder="Enter new spare part name (e.g. Brake Disc)"
+                    value={customPartName}
+                    onChange={(e) => setCustomPartName(e.target.value)}
+                    className="mt-2"
+                  />
+                )}
               </div>
 
               <div className="procurement-field">
@@ -847,7 +965,7 @@ function ProcurementContent({
 
                       <td>
                         <div className="flex flex-wrap items-center gap-2">
-                          {isManager && o.status === "draft" && (
+                          {isManager && (o.status === "draft" || o.status === "ordered") && (
                             <button
                               type="button"
                               onClick={() => handleReceive(o.id)}

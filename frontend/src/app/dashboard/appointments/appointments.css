@@ -645,11 +645,20 @@
 }
 
 .ap-status-confirmed {
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.ap-status-confirmed .ap-status-dot {
+  background: #2563eb;
+}
+
+.ap-status-completed {
   color: #047857;
   background: #ecfdf5;
 }
 
-.ap-status-confirmed .ap-status-dot {
+.ap-status-completed .ap-status-dot {
   background: #10b981;
 }
 
@@ -734,6 +743,16 @@
 
 .ap-action-reject:hover {
   background: #ffe4e6;
+}
+
+.ap-action-complete {
+  color: #ffffff;
+  background: #059669;
+  border: 1px solid #059669;
+}
+
+.ap-action-complete:hover {
+  background: #047857;
 }
 
 .ap-action-checkin {

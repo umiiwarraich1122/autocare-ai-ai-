@@ -8,6 +8,7 @@ export interface User {
   phone: string;
   role: UserRole;
   workshop_id?: number | null;
+  display_password?: string | null;
   is_active: boolean;
   created_at?: string;
 }
@@ -31,6 +32,8 @@ export interface Workshop {
   operating_hours?: string | null;
   owner_id: number;
   is_active: boolean;
+  manager_email?: string | null;
+  manager_password?: string | null;
   created_at: string;
 }
 
@@ -54,6 +57,7 @@ export interface Appointment {
   preferred_date: string;
   preferred_time?: string | null;
   service_description: string;
+  tasks?: string[] | null;
   status: "requested" | "confirmed" | "rescheduled" | "rejected" | "cancelled" | "completed";
   source: "online" | "walk_in" | "phone";
   manager_notes?: string | null;
@@ -100,6 +104,16 @@ export interface ServiceJob {
   customer_name?: string | null;
   workshop_name?: string | null;
   tasks: JobTask[];
+  parts_used?: Array<{
+    task_id?: number;
+    item_id?: number;
+    name: string;
+    quantity: number;
+    unit_price: string | number;
+    total_price: string | number;
+  }>;
+  invoice_id?: number | null;
+  invoice_total?: string | number | null;
 }
 
 export interface InventoryItem {
@@ -299,6 +313,26 @@ export interface DashboardOverview {
     service?: string;
     status: string;
     created_at?: string;
+    invoice_id?: number | null;
+    invoice_total?: string | number | null;
+    parts_used?: Array<{
+      name: string;
+      quantity: number;
+      unit_price: string | number;
+      total_price: string | number;
+    }>;
+    pending_additional_tasks?: Array<{
+      id: number;
+      description: string;
+      estimated_cost: string | number;
+    }>;
+    tasks?: Array<{
+      id: number;
+      description: string;
+      status: string;
+      is_additional: boolean;
+      customer_approved?: boolean | null;
+    }>;
   }>;
   recent_appointments: Array<{
     id: number;

@@ -21,7 +21,7 @@ class CustomerCreate(BaseModel):
 
 class StaffCreate(BaseModel):
     full_name: str = Field(min_length=3, max_length=100)
-    email: EmailStr
+    email: str = Field(min_length=2, max_length=150)
     phone: str = Field(min_length=7, max_length=20)
     password: str = Field(min_length=8, max_length=128)
     role: str = Field(pattern="^(manager|employee|staff)$")
@@ -44,6 +44,7 @@ class UserResponse(BaseModel):
     phone: str
     role: str
     workshop_id: Optional[int] = None
+    display_password: Optional[str] = None
     is_active: bool
     created_at: Optional[datetime] = None
 
@@ -52,7 +53,7 @@ class UserResponse(BaseModel):
 
 class UserLogin(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
+    password: str = Field(min_length=4, max_length=128)
 
 
 class ForgotPasswordRequest(BaseModel):

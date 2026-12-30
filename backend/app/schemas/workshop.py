@@ -9,7 +9,9 @@ class WorkshopCreate(BaseModel):
     city: Optional[str] = Field(default=None, max_length=100)
     state: Optional[str] = Field(default=None, max_length=100)
     phone: Optional[str] = Field(default=None, max_length=20)
-    email: Optional[EmailStr] = None
+    email: Optional[str] = None
+    manager_name: Optional[str] = Field(default=None, max_length=100)
+    manager_password: Optional[str] = Field(default=None, min_length=8, max_length=128)
     operating_hours: Optional[str] = Field(default="Mon-Sat 09:00 AM - 07:00 PM", max_length=200)
 
 
@@ -19,7 +21,7 @@ class WorkshopUpdate(BaseModel):
     city: Optional[str] = Field(default=None, max_length=100)
     state: Optional[str] = Field(default=None, max_length=100)
     phone: Optional[str] = Field(default=None, max_length=20)
-    email: Optional[EmailStr] = None
+    email: Optional[str] = None
     operating_hours: Optional[str] = Field(default=None, max_length=200)
     is_active: Optional[bool] = None
 
@@ -35,6 +37,8 @@ class WorkshopResponse(BaseModel):
     operating_hours: Optional[str] = None
     owner_id: int
     is_active: bool
+    manager_email: Optional[str] = None
+    manager_password: Optional[str] = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
