@@ -1,59 +1,106 @@
 # AutoCare AI
 
-**Intelligent Multi-Branch Workshop Management & Service Tracking System**
+**Intelligent Multi-Branch Automotive Workshop Management & Service Tracking System**
 
-Built with **Next.js (React + TypeScript)**, **FastAPI (Python + SQLAlchemy)**, **Local SQLite (`autocare_local.db`)**, and **Automatic Supabase PostgreSQL Cloud Sync**.
-
----
-
-## Core Architecture & Cloud Sync
-- **Fast Local-First Database:** Runs primarily on local SQLite (`autocare_local.db`) for instant response times across all dashboards, tables, and forms.
-- **Automatic & On-Demand Supabase Sync:**
-  - Background sync runs every **60 seconds** when internet connectivity is available and skips gracefully when offline.
-  - Top-header **Sync Cloud** button (with live `Uploading...` spinner) lets **Super Owners** sync all branches and **Branch Managers** sync their own branch.
-  - Uses conflict-free insert-only syncing (`ON CONFLICT DO NOTHING`) so existing Supabase records are never duplicated or overwritten.
+AutoCare AI is a full-stack, multi-branch workshop operations platform designed for **Super Owners**, **Branch Managers**, **Mechanics / Staff**, and **Car Owners**. It combines a fast local-first **SQLite** database with **conflict-free automatic & on-demand Supabase PostgreSQL cloud synchronization**, role-based operational dashboards, real-time job/task tracking, inventory & procurement control, and digital PDF billing.
 
 ---
 
-## Role-Based Portals & Features
+## Tech Stack
 
-### 1. Super Owner Portal
-- **Executive Analytics:** Multi-branch KPIs with `Daily`, `Weekly`, `Monthly`, and `All-Time` filters, Invoiced Sales, Purchasing totals, and separated New vs. Returning Customer Retention metrics.
-- **Branch-Wise Oversight:** Drill down into any branch's **Inventory & Stock** (stock levels, low-stock alerts, consumption) and **Procurement** orders.
-- **Branch & Manager Provisioning:** Create new branches with scoped manager credentials (`<name>.manager.<branch>@gmail.com`), export CSV summaries, download JSON backups, and inspect audit logs.
-- **AutoCare Chatbot Sidebar:** Right-side docked analytics assistant drawer for quick queries on branch sales, low-stock alerts, and customer retention.
-
-### 2. Branch Manager Portal
-- **Walk-In "New Car" Check-In (`/dashboard/new-car`):** Register physical walk-in vehicles (car name, registration number, model year), create Car Owner login credentials, add multiple tasks, and assign a mechanic in one step. Added cars appear in a live table with an **Add New Car** button below.
-- **Appointment Queue & Staff Assignment:** Confirm/reject/delete customer appointments, check in vehicles, and assign branch staff/mechanics.
-- **Branch Staff Management:** View staff emails & passwords, create scoped mechanic/staff accounts, and delete departing staff.
-- **Inventory & Procurement:** Branch-scoped stock tracking, manual/catalog purchase orders, and automatic inventory updates when orders are marked **Received**.
-
-### 3. Mechanic Workspace
-- **Task-Wise Execution:** View assigned jobs and complete tasks with **Yellow Done** (log spare part usage, keeps task in progress) and **Green Done** (marks task complete and updates customer timeline).
-- **Additional Repair Proposals:** Propose extra repairs (`Approval Sent (In Progress)`) that appear in the **Approval** tab and update to `Approved · In Progress` or `Rejected` based on the customer's decision.
-- **Extra Work Billing & Release:** Add manual service charges before finalizing bills, view/print/save PDF invoices, and mark completed vehicles as **Released**.
-
-### 4. Customer (Car Owner) Portal
-- **Online & Walk-In Access:** Book service appointments with car name, registration number, and task list — or log in with credentials created by the Branch Manager at walk-in check-in.
-- **Live Tracking & Approvals:** View task-by-task progress, approve or reject additional repair proposals, inspect before/after Gate-In/Gate-Out reports, and view/download PDF bills.
+| Layer | Technology |
+| :--- | :--- |
+| **Frontend** | Next.js (App Router), React, TypeScript, Tailwind CSS, Lucide Icons |
+| **Backend** | FastAPI (Python), SQLAlchemy ORM, Pydantic, JWT + Argon2 (`pwdlib`) |
+| **Primary Database** | Local SQLite (`autocare_local.db`) for sub-50ms local performance |
+| **Cloud Database** | Supabase PostgreSQL (Automatic 60s background sync + On-Demand Sync) |
+| **Testing** | Pytest (Backend Security, Isolation & E2E Flow), TypeScript (`tsc --noEmit`) |
 
 ---
 
-## Standardized Branch Email Format
-All branch-scoped accounts follow a compulsory naming convention (with live previews in the UI):
-- **Car Owners & Mechanics / Staff:** `<name>.<branch>@gmail.com` (e.g., `umair.gujrat@gmail.com`)
-- **Branch Managers:** `<name>.manager.<branch>@gmail.com` (e.g., `hassan.manager.gujrat@gmail.com`)
+## System Architecture
+
+```mermaid
+flowchart LR
+    UI["Next.js Frontend (3000 / 3001)"] --> API["FastAPI Backend (8000)"]
+    API --> SQLite["Local SQLite (autocare_local.db)"]
+    API -->|"Auto 60s + Sync Cloud Button\n(ON CONFLICT DO NOTHING)"| Supa["Supabase PostgreSQL"]
+```
+
+### Local-First + Conflict-Free Cloud Sync
+- **Instant Local Speed:** All dashboard reads and operational writes run directly against local SQLite (`autocare_local.db`) so pages, modals, and buttons respond immediately even without internet access.
+- **Automatic Background Sync:** A FastAPI `lifespan` background worker checks connectivity every **60 seconds** and syncs new records to Supabase PostgreSQL automatically, skipping gracefully when offline.
+- **Top-Header `Sync Cloud` Button (with Uploading Indicator):**
+  - Available in the top header for **Super Owners** (syncs all branches) and **Branch Managers** (syncs only their assigned branch).
+  - Displays a live `Uploading...` spinner (`cursor-wait`) until the sync completes and reports the exact number of newly synced records.
+- **Conflict-Free Insert-Only Sync:** Uses PostgreSQL `ON CONFLICT DO NOTHING` across all 19 tables so records already saved in Supabase are never duplicated, overwritten, or deleted.
 
 ---
 
-## Quick Setup
+## Role-Based Portals & Implemented Features
+
+### 1. Super Owner Command Center (`owner`)
+- **Executive KPI Analytics:** View cross-branch or single-branch metrics across `Daily`, `Weekly`, `Monthly`, and `All-Time` periods, including **Invoiced Sales**, **Purchasing**, and separated **New vs. Returning Customer Retention**.
+- **Branch & Manager Provisioning:** Create new branches with scoped manager credentials (`<name>.manager.<branch>@gmail.com`), edit branch details, and toggle active status.
+- **Branch-Wise Inventory & Procurement Drill-Down:** Select any branch inside **Inventory & Stock** or **Procurement** to inspect its stock levels, low-stock alerts, consumption history, and purchase orders.
+- **Right-Side AutoCare Chatbot Sidebar:** Full-height docked analytics assistant drawer on the right side for quick executive queries on branch sales, low-stock alerts, and customer retention.
+- **Exports & Audit:** Export branch summary CSVs, download full JSON backup snapshots, and review system audit logs.
+
+### 2. Branch Manager Portal (`manager`)
+- **Walk-In "New Car" Check-In (`/dashboard/new-car`):**
+  - Dedicated **New Car** tab in the left sidebar next to **Appointments**.
+  - Register physically arriving vehicles (car name, registration number, model year), create Car Owner login credentials, add multiple tasks, and assign a mechanic in one step.
+  - Displays a live **Branch Cars** table showing each added car as a row (Job #, Car & Number, Owner Name + Login Email & Password, Mechanic, Tasks, Status) with an **Add New Car** button below.
+- **Appointment Queue & Check-In:** Confirm, reject, or delete customer appointments, check in vehicles (idempotent), and assign branch staff/mechanics.
+- **Branch Staff Management:** View staff emails and temporary passwords, create scoped mechanic/inspection accounts, and delete departing staff.
+- **Inventory & Procurement:** Manage branch-scoped spare parts, create manual or catalog purchase orders, and automatically increment branch inventory when orders are marked **Received**.
+
+### 3. Mechanic Workspace (`employee` / `staff`)
+- **Task-Wise Execution:** View assigned jobs and tasks, log spare part usage with **Yellow Done** (deducts inventory, updates bill, keeps task in progress), and mark tasks complete with **Green Done** (updates customer live timeline).
+- **Additional Repair Proposals & Approval Flow:**
+  - Propose extra repairs (`Approval Sent (In Progress)`) with estimated costs.
+  - Proposals remain visible in the **Approval** filter tab and update dynamically to `Approved · In Progress` or `Rejected` based on the Car Owner's decision.
+- **Extra Work Billing & Vehicle Release:** Add manual service charges before finalizing bills, view/print/save PDF invoices, and mark completed vehicles as **Released**.
+
+### 4. Customer / Car Owner Portal (`customer`)
+- **Online Booking & Walk-In Access:** Book service appointments by entering car name, registration number, branch, and task list — or log in directly using credentials created by the Branch Manager during walk-in check-in.
+- **Live Service Tracking & Approvals:** Track individual task statuses in real time, approve or reject mechanic additional repair proposals, view spare parts consumed, inspect before/after Gate-In/Gate-Out reports, and print/save PDF bills.
+
+---
+
+## Compulsory Branch Email Convention
+
+All branch-scoped accounts enforce a standardized email format (with live previews in all creation forms):
+
+| Role | Format | Example (Gujrat Branch) |
+| :--- | :--- | :--- |
+| **Car Owner (Walk-In)** | `<name>.<branch>@gmail.com` | `umair.gujrat@gmail.com` |
+| **Mechanic / Staff** | `<name>.<branch>@gmail.com` | `usman.gujrat@gmail.com` |
+| **Branch Manager** | `<name>.manager.<branch>@gmail.com` | `hassan.manager.gujrat@gmail.com` |
+
+---
+
+## Key Backend Endpoints
+
+| Area | Endpoints |
+| :--- | :--- |
+| **Auth & Users** | `POST /auth/login`, `POST /auth/register`, `GET /auth/me` |
+| **Workshops & Staff** | `GET /workshops`, `POST /workshops`, `GET /workshops/{id}/staff`, `POST /workshops/staff`, `DELETE /workshops/staff/{id}` |
+| **Appointments** | `GET /appointments`, `POST /appointments`, `PATCH /appointments/{id}/decision`, `DELETE /appointments/{id}` |
+| **Service Jobs & Walk-In** | `GET /jobs`, `POST /jobs`, `POST /jobs/walk-in`, `POST /jobs/{id}/tasks`, `PATCH /jobs/tasks/{id}`, `POST /jobs/tasks/{id}/approve`, `PATCH /jobs/{id}/status` |
+| **Inventory & Procurement** | `GET /inventory`, `POST /inventory/consume`, `GET /procurement/orders`, `POST /procurement/orders`, `POST /procurement/orders/{id}/receive` |
+| **Billing & Invoices** | `GET /invoices`, `GET /invoices/by-job/{job_id}`, `POST /invoices/{id}/adjust`, `POST /invoices/{id}/finalize` |
+| **Cloud Sync & Health** | `POST /api/sync/supabase`, `GET /api/sync/status`, `GET /api/database/health` |
+
+---
+
+## Quick Setup & Running Locally
 
 ### 1. Backend (FastAPI + Local SQLite + Supabase Sync)
 ```powershell
 cd backend
 copy .env.example .env
-# Configure DATABASE_URL=sqlite:///./autocare_local.db and SUPABASE_URL in .env
+# Configure DATABASE_URL=sqlite:///./autocare_local.db and optional SUPABASE_URL in .env
 .\.venv\Scripts\python.exe -m app.database.init_db
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
@@ -65,4 +112,18 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Open `http://localhost:3000` (and `http://127.0.0.1:8000/docs` for Swagger API docs).
+
+---
+
+## Verification & Testing
+
+```powershell
+# Backend security, isolation & end-to-end tests
+cd backend
+.\.venv\Scripts\python.exe -m pytest -q
+
+# Frontend TypeScript check
+cd frontend
+npx tsc --noEmit
+```
